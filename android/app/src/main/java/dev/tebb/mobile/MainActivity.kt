@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
                                     lastVerified = now
                                     previous = snapshot
                                 }
-                                boundChat.sharedHistory(snapshot.history)
+                                boundChat.sharedHistory(snapshot.history, snapshot.agentCards)
                                 boundChat.remoteSnapshot(rows, generation)
                             }
                         }
@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                             boundChat.connectionNotice(e.message)
                         }
                         catch (e: Exception) {
+                            boundChat.sharedHistory(boundChat.state.value.historySnapshot)
                             if (lastVerified > 0 && System.currentTimeMillis() - lastVerified > 7L * 86400 * 1000) {
                                 client.clearCache(applicationContext)
                                 boundChat.sharedHistory("[]")

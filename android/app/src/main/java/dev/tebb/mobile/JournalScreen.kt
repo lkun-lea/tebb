@@ -54,6 +54,7 @@ internal fun JournalScreen(state: ChatUiState, paired: Boolean, back: () -> Unit
         put("night", LocalNightSky.current)
         put("reduceMotion", LocalReducedMotion.current)
         put("online", paired && state.connectionNotice == null)
+        put("agent_cards", if (paired) JSONArray(state.sharedCards) else JSONArray())
         put("busy", state.work != null || state.composer.dictating)
         put("notice", notice.ifBlank { state.connectionNotice ?: state.notice ?: if (!paired) "配对 Windows 后可查看电脑任务。" else "" })
         put("questions", JSONArray().apply {
