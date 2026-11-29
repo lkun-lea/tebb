@@ -5,7 +5,7 @@ import './agent-cards.css';
 type Item = {id:string; label:string; detail:string; status?:string};
 const statusLabel:Record<string,string>={pending:'待处理',running:'进行中',returned:'工具已返回',success:'已完成',failed:'失败'};
 export type AgentCard = {id:string; kind:'learning_route'|'comparison'|'checklist'; title:string; summary:string;
-  items:Item[]; revision:number; conversation:string; updated_at:string; plan_id?:string};
+  items:Item[]; revision:number; conversation:string; conversation_title?:string; updated_at:string; plan_id?:string};
 
 export function AgentCards({info, conversation, sourceTitle, onPlan}:{
   info:BackendInfo; conversation?:string; sourceTitle?:string; onPlan?:(id:string)=>void;
@@ -30,7 +30,7 @@ export function AgentCards({info, conversation, sourceTitle, onPlan}:{
       {card.summary && <p>{card.summary}</p>}
       {card.kind==='comparison' ? <dl className="agent-comparison">{card.items.map(item=><div key={item.id}><dt>{item.label}</dt><dd>{item.detail}</dd></div>)}</dl> :
        <ol className={card.kind==='learning_route'?'agent-route':'agent-checklist'}>{card.items.map(item=><li key={item.id}><strong>{item.label}</strong>{item.detail && <p>{item.detail}</p>}{item.status && <small>{statusLabel[item.status] || item.status}</small>}</li>)}</ol>}
-      <footer><small>来源会话 {sourceTitle || card.conversation} · 卡片 {card.id.slice(-8)} · 版本 {card.revision}</small>
+      <footer><small>{(sourceTitle || card.conversation_title) ? `来自「${sourceTitle || card.conversation_title}」` : '来自对话'} · {card.revision > 1 ? '已更新' : '已保存'}</small>
         {card.plan_id && onPlan && <button type="button" onClick={()=>onPlan(card.plan_id!)}>查看练习</button>}</footer>
     </article>
   )}</section>;

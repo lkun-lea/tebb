@@ -32,7 +32,9 @@ class AgentCardsTest(unittest.TestCase):
         with self.assertRaises(ValueError):cards.save(self.state,follow,{**change,'summary':'过期'},'stale')
         self.assertTrue(cards.workspace(self.state)['cards'][0]['updated_at'].endswith('+00:00'))
         self.assertEqual(len(cards.workspace(self.state)['cards']),1)
-        self.assertEqual(len(cards.shared_workspace(self.state,['c1'])),1)
+        self.state['conversations'][0]['title'] = '学习讨论'
+        shared = cards.shared_workspace(self.state, ['c1'])
+        self.assertEqual([card['conversation_title'] for card in shared], ['学习讨论'])
         self.assertEqual(cards.shared_workspace(self.state,['c2']),[])
         self.assertEqual(cards.shared_workspace({**self.state,'conversations':[]},['c1']),[])
         with self.assertRaises(ValueError):cards.save(self.state,{**follow,'conversation':'c2'},change,'other')
