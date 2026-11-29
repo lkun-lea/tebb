@@ -1,0 +1,17 @@
+{
+  "sources": [],
+  "cards": [{
+    "id":"place-choice","kind":"place-compare","category":"周六观鸟",
+    "title":"想用鸟屋选东湖，带孩子走西溪",
+    "window":{"label":"周六可用时段","value":"07:00–10:00"},
+    "places":[
+      {"id":"east","name":"东湖","experience":"在公共鸟屋观鸟",
+       "scene":{"file":"lakeside-shelter.png","type":"illustration","alt":"湖畔公共鸟屋插画"},
+       "facts":[{"value":"07:10","label":"集合"},{"value":"步行 2.4 km"}]},
+      {"id":"west","name":"西溪","experience":"带孩子走木栈道",
+       "scene":{"file":"boardwalk.png","type":"illustration","alt":"沿水面延伸的木栈道插画"},
+       "facts":[{"value":"08:00","label":"集合"},{"value":"木栈道 1.2 km"}]}],
+    "check":{"label":"出发前确认","text":"两地雨天是否开放、实际要走多久，都待核实。选好地点后，先确认能否在 10:00 前结束。"},
+    "data_label":"演示数据"
+  }]
+}

@@ -51,3 +51,11 @@ python .agents/skills/tebb-card-design/scripts/render.py .agents/skills/tebb-car
 给旧版和候选版使用相同 Edge 版本、操作系统、视口、页面缩放、DPR 和截取范围。用 CDP 的 CSS.getPlatformFontsForNode 分别读取拉丁字、中文及混排样本，记录实际 family、PostScript 名和 glyphCount；CSS 声明只说明候选顺序。分别量胶囊边缘、可见字形墨迹和文本行的宽度。对浅底灰字，可对同一墨迹边缘取 RGB 最大减最小的均值来比较彩边，彩色字体须采用另一基线。保留修改前截图，至少跨两张卡比较短标签、混排标签与整句，并换一组文案确认换行、焦点、点击及窄屏布局。
 
 当前 Windows Edge 实测中，简报卡面的独立合成层减少了文字彩边；标签使用系统 UI 字体和内容自适应内边距。其他平台或浏览器更新后要重新核对。参考 PNG 无法证明原作者的字体文件、操作系统、字号、ClearType 设置或采样过程，不能据此宣称已恢复原渲染环境。
+
+## 地点与体验选择
+
+当用户在几个地点之间做选择，先找真正改变选择的现场差异，例如设施或同行体验。差异能在场景中看清时用 `place-compare`：桌面并排、窄屏顺序排列；名称贴景，体验标题紧随图面，集合时间、路线距离等事实就近呈现。标题直接帮助选择，共同的待核实项集中在底部一处。若起决定作用的是可用时间与集合先后，按同一时间尺度表达；只有时间信息时不为填充画面而使用地点卡。
+
+从仓库根目录将 [地点示例](assets/place-example/input.json) 传给同一个 scripts/render.py。输入可与其他 kind 混批。places 至少有两个唯一 id，各自提供 name、experience，按需提供 facts 和 scene；facts 按输入顺序呈现，每项有 value，可附 label。window、check、data_label 均可省略。未核实的开放情况、实际耗时不从距离换算。
+
+插画和获授权的照片预先放入输入 JSON 旁专用的 media/ 目录，scene.file 相对该目录，scene.alt 描述画面，scene.type 为 illustration 或 photo。只放本批可使用的素材，使用前核对来源及授权。渲染器将本地 PNG/JPEG 嵌入输出 HTML，预览离线打开即可；不会检索网络或代为判断版权。全卡同类素材的性质在卡尾标明，混用时逐图标明。没有合适素材就省略 scene，缺失文件显示“暂无场景图”，仍可按已核实的文字选择。示例内两幅图为获选 A 稿的演示插画，不作为真实地点照片。

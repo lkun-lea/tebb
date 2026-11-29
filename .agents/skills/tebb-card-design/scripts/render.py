@@ -170,9 +170,16 @@ def main():
             ids = row['source_ids']
             if not isinstance(ids, list) or any(i not in library for i in ids):
                 raise ValueError(f'{key}: invalid source_ids')
+        if card['kind'] == 'place-compare':
+            from place import place_card
+            content = place_card(card, args.input.resolve().parent, feedback_menu())
+            sheet = (ASSETS / 'place.css').read_text('utf-8')
+        else:
+            content = render(card, library)
+            sheet = css
         pages[key] = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
                       '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                      f'<title>{text(card["title"])}</title><style>{css}</style>{render(card, library)}<script>{script}</script></html>')
+                      f'<title>{text(card["title"])}</title><style>{sheet}</style>{content}<script>{script}</script></html>')
     args.output.mkdir(parents=True, exist_ok=True)
     for key, page in pages.items():
         (args.output / (key + '.html')).write_text(page, encoding='utf-8')
@@ -182,7 +189,7 @@ def main():
             browser = pw.chromium.launch(channel=args.channel)
             tab = browser.new_page(viewport={'width': 804, 'height': 920})
             for key in pages:
-                size = {'study-brief':(1064,693),'version-brief':(1059,574)}.get(cards[key]['kind'],(804,920))
+                size = {'place-compare':(1048,760),'study-brief':(1064,693),'version-brief':(1059,574)}.get(cards[key]['kind'],(804,920))
                 tab.set_viewport_size(dict(zip(('width','height'),size)))
                 tab.goto((args.output / (key + '.html')).resolve().as_uri())
                 surface = tab.locator('.editorial' if cards[key]['kind'] in ('study-brief','version-brief') else 'article')
