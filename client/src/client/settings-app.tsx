@@ -334,13 +334,13 @@ export function SettingsApp({target,onOpenChat,onBack,workspaceBackend}:{target?
   const inspectedAt=service==='feishu'?feishuChecked:service==='github'?checkedAt*1000:0;
   const checkTime=(ms:number)=>new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit'}).format(ms);
   useEffect(()=>{
-    if(section!=='connections'||debug||!info||(service==='feishu'&&!feishuChecked)||(service==='github'&&!checkedAt)||['检查中','未检查','配置'].includes(connectionLine))return;
+    if(section!=='connections'||debug||!info||service==='feishu'||(service==='github'&&!checkedAt)||['检查中','未检查','配置'].includes(connectionLine))return;
     const previous=lastStatus.get(service);
     lastStatus.set(service,connectionLine);
     if(previous===undefined||previous===connectionLine)return;
     setActivities(old=>old.find(row=>row.service===service)?.line===connectionLine?old:
       [{service,line:connectionLine,time:Date.now()},...old].slice(0,40));
-  },[section,debug,info,service,connectionLine,feishuChecked,checkedAt]);
+  },[section,debug,info,service,connectionLine,checkedAt]);
   const filtered = query.trim() !== "";
   const meta = SECTION_META[section];
 
@@ -447,7 +447,7 @@ export function SettingsApp({target,onOpenChat,onBack,workspaceBackend}:{target?
           {section === 'connections' && <div>
             <div className="external-services"><nav aria-label="外部服务">
               {Object.entries(serviceNames).map(([id,name])=>{const icon=serviceIcons[id],status=serviceStatus(id);return <button key={id} aria-pressed={service===id} onClick={()=>setService(id)}>
-                {icon&&<img className="service-icon" alt="" width="20" height="20" src={'/service-icons/'+icon}/>}<strong>{name}</strong><small data-state={status.state}>{status.text}</small></button>})}
+                {icon&&<img className="service-icon" alt="" width="20" height="20" src={'/service-icons/'+icon}/>}<strong>{name}</strong>{(id!=='feishu'||service!==id)&&<small data-state={status.state}>{status.text}</small>}</button>})}
             </nav><section className="service-detail"><h2>{serviceNames[service]}</h2><p className="service-state" data-state={connection.state}><span aria-hidden="true">{connection.state==='ready'?'✓':connection.state==='expired'||connection.state==='error'?'!':'−'}</span>{connectionLine}</p>
             <dl className="service-facts ui-facts"><div><dt>{service==='feishu'&&!feishuState.feishu?.connected&&!feishuState.feishu?.logged_in&&feishuState.feishu?.user_name?'本机账号':'当前账号'}</dt><dd>{service==='feishu'?feishuState.feishu?.user_name||'暂无账号信息':service==='github'?githubAccount||'暂无账号信息':'暂无账号信息'}</dd></div>
             <div><dt>关联工具</dt><dd>{{feishu:'日历、任务、文档',github:'仓库查询',Bilibili:'视频读取',YouTube:'视频读取',search:'联网搜索'}[service]}</dd></div>
@@ -460,7 +460,7 @@ export function SettingsApp({target,onOpenChat,onBack,workspaceBackend}:{target?
               <VideoLogin key={service} info={info} debug={debug} platformFilter={service} />
               <details><summary>视频读取配置</summary><VideoSettings info={info} debug={debug} /></details>
             </div>}
-            {activities.some(a=>a.service===service)&&<section className="service-activity"><h3>本次活动</h3>{activities.filter(a=>a.service===service).map(a=><p key={a.time}><time>{checkTime(a.time)}</time>{a.line}</p>)}</section>}
+            {service!=='feishu'&&activities.some(a=>a.service===service)&&<section className="service-activity"><h3>本次活动</h3>{activities.filter(a=>a.service===service).map(a=><p key={a.time}><time>{checkTime(a.time)}</time>{a.line}</p>)}</section>}
             {service==='feishu'&&<details><summary>飞书机器人配置</summary><FeishuAgentPane info={info} debug={debug}/></details>}
             </section></div>
           </div>}
