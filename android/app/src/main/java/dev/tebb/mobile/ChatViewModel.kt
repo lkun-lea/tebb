@@ -21,6 +21,7 @@ internal data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val work: ChatWork? = null,
     val historySnapshot: String = "[]",
+    val sharedCards: String = "[]",
     val cloud: Boolean = false,
     val listening: Boolean = false,
     val historyReadFailed: Boolean = false,
@@ -88,8 +89,9 @@ internal class ChatViewModel(app: Application, private val saved: SavedStateHand
     }
 
     /** 当前配对账号持有的已授权原文。撤权或解除配对时以空快照替换。 */
-    fun sharedHistory(snapshot: String) {
-        if (mutable.value.historySnapshot != snapshot) mutable.value = mutable.value.copy(historySnapshot = snapshot)
+    fun sharedHistory(snapshot: String, cards: String = "[]") {
+        if (mutable.value.historySnapshot != snapshot || mutable.value.sharedCards != cards)
+            mutable.value = mutable.value.copy(historySnapshot = snapshot, sharedCards = cards)
     }
 
     /** 将当前草稿显式关联到用户选中的 [key]。 */

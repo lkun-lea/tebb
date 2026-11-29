@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** 一次完整、可原子替换的设备投影。时间为 Windows 核对时的毫秒值。 */
-internal data class DeviceSnapshot(val time: Long, val rows: List<PendingQuestion>, val history: String, val modelConfig: String? = null) {
+internal data class DeviceSnapshot(val time: Long, val rows: List<PendingQuestion>, val history: String, val modelConfig: String? = null, val agentCards: String = "[]") {
     override fun toString(): String = "DeviceSnapshot(time=$time, rows=${rows.size})"
 }
 

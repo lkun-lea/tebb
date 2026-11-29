@@ -3,3 +3,5 @@ html{background:#f6e5cf}
 @media (prefers-color-scheme:dark){html{color-scheme:light}}
 html:has(.journal[data-light=moon]){background:#2e3d5c}
 .jr-page{min-height:100vh}
+.jr-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.jr-comparison>div{padding:10px;border:1px solid currentColor;border-radius:8px}.jr-comparison dd{margin:4px 0}.jr-checklist{padding-inline-start:20px}.jr-checklist li{padding:4px 0}
+
