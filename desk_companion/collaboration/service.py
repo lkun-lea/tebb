@@ -916,8 +916,8 @@ class Collaboration:
                     raise ValueError('请选择含编码伙伴的项目协作群，并为项目目录开启编辑和终端权限。')
                 run['development_task'] = True
                 run['implementers'] = capable
-            from desk_companion.collaboration.execution_flow import explicit_search
-            run['require_execution']=require_delegate or mode=='task' or mode=='auto' and explicit_search(text)
+            from desk_companion.collaboration.execution_flow import explicit_search, explicit_retention
+            run['require_execution']=require_delegate or mode=='task' or mode=='auto' and (explicit_search(text) or explicit_retention(text))
             if require_delegate:run.update(requested_strategy='delegate',strategy_source='explicit'if strategy=='delegate'else'mentions')
             if require_delegate and selected:run['requested_assignees']=[ident for ident in selected if ident!=target]
             run["selection"] = selection

@@ -34,6 +34,7 @@ class AgentCardsTest(unittest.TestCase):
         self.assertEqual(len(cards.workspace(self.state)['cards']),1)
         self.assertEqual(len(cards.shared_workspace(self.state,['c1'])),1)
         self.assertEqual(cards.shared_workspace(self.state,['c2']),[])
+        self.assertEqual(cards.shared_workspace({**self.state,'conversations':[]},['c1']),[])
         with self.assertRaises(ValueError):cards.save(self.state,{**follow,'conversation':'c2'},change,'other')
 
     def test_no_claim_without_evidence_or_worker_identity(self):
@@ -101,11 +102,18 @@ class AgentCardsTest(unittest.TestCase):
         self.assertFalse(is_tool_markup('已存入今日。'))
         self.assertFalse(is_tool_markup('示例：<｜｜DSML｜｜ calls>'))
 
+    def test_request_to_keep_a_result_needs_execution_without_selecting_a_card_kind(self):
+        from desk_companion.collaboration.execution_flow import explicit_retention
+        self.assertTrue(explicit_retention('甲场八点，乙场九点。请留一份简短比较，之后我回来改。'))
+        for message in ('不要留一份副本','怎么保存一份文件？','聊聊就好','留一份是什么意思？'):
+            self.assertFalse(explicit_retention(message))
+
     def test_model_schema_excludes_authority_and_displays_basis(self):
         definitions=specs(dict(task_id='server-task'),lambda name,args:args)
         save=next(x for x in definitions if x['function']['name']=='agent_card_save')
         from jsonschema import Draft202012Validator
         validator=Draft202012Validator(save['function']['parameters'])
-        validator.validate(self.payload)
+        schema_payload={**self.payload,'items':[dict(self.payload['items'][0],basis='user')]}
+        validator.validate(schema_payload)
         self.assertTrue(list(validator.iter_errors(dict(self.payload,conversation='foreign'))))
         self.assertEqual(save['implementation'](dict(_task_id='spoof'))['_task_id'],'server-task')

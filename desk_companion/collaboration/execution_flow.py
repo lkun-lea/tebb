@@ -13,6 +13,14 @@ def explicit_search(text):
     return bool(re.match(r'(?i)^\s*(?:(?:请|麻烦|帮我|给我|可以|能否|你能|帮忙)\s*)*(?:(?:上网|联网)\s*)?(?:搜索|查找|搜一下|搜下|search\b|look up\b)',text))
 
 
+def explicit_retention(text):
+    # Only disambiguate a direct request to keep a result. The worker chooses the
+    # representation and must still use an authorized tool to produce a receipt.
+    return bool(re.search(r'(?:^|[，。；！？,;!\n])\s*(?:(?:请|帮我|为我|给我)\s*)*'
+                          r'(?:留一份|保留一份|保存一份|保存到今日|存到今日)'
+                          r'(?!是什么意思|怎么说|这个词)', text))
+
+
 def claims_handoff(text):
     """A routing answer is never an execution receipt. Guard explicit promises.
 

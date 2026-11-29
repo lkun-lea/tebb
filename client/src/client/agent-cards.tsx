@@ -3,7 +3,7 @@ import { rpc, type BackendInfo } from './api';
 import './agent-cards.css';
 
 type Item = {id:string; label:string; detail:string; status?:string};
-const statusLabel:Record<string,string>={pending:'待处理',running:'进行中',success:'已完成',failed:'失败'};
+const statusLabel:Record<string,string>={pending:'待处理',running:'进行中',returned:'工具已返回',success:'已完成',failed:'失败'};
 export type AgentCard = {id:string; kind:'learning_route'|'comparison'|'checklist'; title:string; summary:string;
   items:Item[]; revision:number; conversation:string; updated_at:string; plan_id?:string};
 

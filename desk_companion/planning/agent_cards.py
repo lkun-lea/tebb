@@ -33,7 +33,8 @@ def workspace(state, conversation=None):
 
 def shared_workspace(state, allowed):
     # Learning definitions and attempts have their own per-plan grant.
-    return [card for chat in dict.fromkeys(allowed)
+    live = {chat['id'] for chat in state.get('conversations', [])}
+    return [card for chat in dict.fromkeys(allowed) if chat in live
             for card in workspace(state, chat)['cards'] if card['kind'] != 'learning_route']
 
 
@@ -88,10 +89,11 @@ def save(state, run, payload, call_id):
     for row in rows:
         if set(row) - {'id','label','detail','basis','step_number'}:
             raise ValueError('条目只能包含指定的文本与步骤引用')
-        item = {k: text(row[k], lim) for k, lim in [('id',64),('label',100),('detail',450),('basis',240)]}
+        item = {k: text(row[k], lim) for k, lim in [('id',64),('label',100),('detail',450)]}
         if any(i['id'] == item['id'] for i in items):
             raise ValueError('卡内条目标识重复')
-        basis = item['basis']
+        basis = text(row.get('basis','user'),240)
+        item['basis'] = basis
         source_id = basis.split()[0].strip('[]')
         if basis == 'user':
             item['basis_label'] = '本轮用户提供的信息'

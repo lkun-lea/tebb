@@ -149,7 +149,7 @@ class TodayJournal {
         } else {
           const row = make(rows,'li',''); make(row,'strong','',item.label);
           make(row,'p','',item.detail);
-          if (item.status) make(row,'small','',({pending:'待处理',running:'进行中',success:'已完成',failed:'失败'})[item.status] || item.status);
+          if (item.status) make(row,'small','',({pending:'待处理',running:'进行中',returned:'工具已返回',success:'已完成',failed:'失败'})[item.status] || item.status);
         }
       }
       make(panel,'small','',`来源会话 ${product.conversation} · 卡片 ${product.id.slice(-8)} · 版本 ${product.revision}`);

@@ -17,7 +17,11 @@ def specs(request, product):
     source = object_schema(dict(id=string, title=string, url=string))
     node = object_schema(dict(id=string, title=string, sources=array(source), question=question, review=question))
     definition = object_schema(dict(title=string, nodes=array(node)))
-    item = object_schema(dict(id=string,label=string,detail=string,basis=dict(type='string',description='依据取现有来源：用户给出的条件填 user；用已读网页时填真实 S 来源编号；也可填逐字原文。不要拼接或改写引文。'),step_number=dict(type='integer',description='仅 checklist 可选：当前运行清单的真实步骤编号，从1开始；状态由系统投影')),['id','label','detail','basis'])
+    item = object_schema(dict(id=string, label=string, detail=string,
+        basis=dict(type='string',pattern='^(user|S[0-9A-F]{12})$',
+                   description='用户给出的信息用 user（默认，可省略）。引用已读网页时填写真实来源编号。'),
+        step_number=dict(type='integer',description='仅 checklist 可选：当前运行清单的真实步骤编号，从1开始；状态由系统投影')),
+        ['id','label','detail'])
     fields = dict(kind=dict(type='string',enum=list(KINDS)), title=string,summary=string,items=array(item),
                   definition=definition,card_id=string,revision=dict(type='integer'))
     out = []
