@@ -1,6 +1,6 @@
 [project]
 name = "desk-companion"
-version = "0.4.1"
+version = "0.5.0"
 description = "tebb 个人 Agent 工作台：对话、记忆、任务与协作"
 license = {file = "LICENSE"}
 requires-python = ">=3.11"

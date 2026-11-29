@@ -35,3 +35,9 @@ Preserve accurately spelled text: '知行', 'ZhiXing', '个人 Agent 工作台',
 ## tebb v0.3.0
 
 用户已确认圆形小伴与伙伴小队、低饱和铅笔漫画跨页，以及最终生成图。使用内置 image_gen 生成，未对图像作额外编辑；原始提示词见 [v0.3.0-concept-prompt.txt](releases/v0.3.0-concept-prompt.txt)。最终素材为 `desk_companion/ui/release-v0.3.0.png`，用于 README、版本介绍与正式发布卡片。
+
+## v0.5.0 发布候选
+
+素材为 `desk_companion/ui/release-v0.5.0.png`，使用内置 imagegen。生成提示词如下。
+
+> Landscape 16:9 editorial colored pencil illustration on warm ivory textured paper, tebb release cover. Exact title 'tebb v0.5.0'. Three connected vignettes across one desk through a day: learning roadmap with milestones leading into calendar time blocks, a little round companion recording a moment in a diary, a folded personal morning bulletin beside a steaming cup. Subtle cyan pencil accents, gentle shadows, open margins, warm hand drawn character. No other text or fake UI. Clear when reduced.

@@ -15,6 +15,7 @@ from desk_companion.accounts.personalization_cloud import CloudConfig
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--android-dir', type=Path, default=ROOT / 'android', help='Android 项目或隔离验收副本')
+    parser.add_argument('--release', action='store_true', help='构建待正式签名的 release APK')
     args = parser.parse_args()
     if os.environ.get('TEBB_CLOUD_URL') or os.environ.get('TEBB_CLOUD_PUBLISHABLE_KEY'):
         config = CloudConfig.from_env(os.environ)
@@ -27,9 +28,10 @@ def main():
         raise SystemExit('手机登录构建需要 HTTPS 项目地址和 publishable key。')
     android = args.android_dir.resolve()
     env = dict(os.environ, TEBB_CLOUD_URL=config.url, TEBB_CLOUD_PUBLISHABLE_KEY=config.publishable_key)
-    subprocess.run([str(android / ('gradlew.bat' if os.name == 'nt' else 'gradlew')), ':app:assembleDebug'],
+    task = ':app:assembleRelease' if args.release else ':app:assembleDebug'
+    subprocess.run([str(android / ('gradlew.bat' if os.name == 'nt' else 'gradlew')), task],
                    cwd=android, env=env, check=True)
-    apk = android / 'app/build/outputs/apk/debug/app-debug.apk'
+    apk = android / 'app/build/outputs/apk' / ('release/app-release-unsigned.apk' if args.release else 'debug/app-debug.apk')
     missing = {config.url.encode(), config.publishable_key.encode()}
     with zipfile.ZipFile(apk) as archive:
         for name in archive.namelist():
