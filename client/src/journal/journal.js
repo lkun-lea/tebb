@@ -19,6 +19,7 @@ class TodayJournal {
     const editingField = editing && document.activeElement.dataset.question;
     const selection = editing && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
     const previousKey = this.activeKey;
+    if(this.mode==='desktop')root.querySelector('.jr-feedback-panel:popover-open')?.hidePopover();
     root.replaceChildren();
     root.className = 'journal';
     root.dataset.light = light;
@@ -58,19 +59,66 @@ class TodayJournal {
       if (label === '项目进展') a.classList.add('jr-project');
       if (stateChanged && record && a === content.querySelector('.jr-card')) a.classList.add('jr-arrival');
       if (this.mode==='desktop' && source && data.online) {
-        const menu=make(a,'details','jr-feedback');
-        const trigger=make(menu,'summary','','⋯');
+        const trigger=make(a,'button','jr-feedback-trigger','⋯');
+        trigger.type='button';
         trigger.setAttribute('aria-label',label+'卡片选项');
-        const panel=make(menu,'div','jr-feedback-panel');
-        const submit=(reason,text)=>{menu.open=false;return this.action({type:'card-feedback',run:source,reason,text});};
-        button(panel,'调整卡片',()=>{
+        const panel=make(a,'div','jr-feedback-panel');
+        panel.popover='auto';
+        trigger.popoverTargetElement=panel;
+        const submit=(reason,text)=>{
+          panel.hidePopover();
+          return this.action({type:'card-feedback',run:source,reason,text});
+        };
+        const actions=[
+          ['adjust','调整卡片','M15 4l5 5M3 21l5-1 13-13a2 2 0 0 0-5-5L3 16z'],
+          ['irrelevant','不感兴趣','M7 3H3v11h4z M7 13l5 8c2 0 3-1 2-5l-.5-2H20a2 2 0 0 0 2-2l-2-8a2 2 0 0 0-2-1H7'],
+          ['incorrect','信息有误','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0z M12 7v6 M12 16v.5'],
+          ['duplicate','内容重复','M3 11V9a4 4 0 0 1 4-4h13m-4-4 4 4-4 4 M21 13v2a4 4 0 0 1-4 4H4m4-4-4 4 4 4']
+        ];
+        const position=()=>{
+          const box=trigger.getBoundingClientRect(), gap=6, edge=8;
+          const below=innerHeight-box.bottom-gap-edge, above=box.top-gap-edge;
+          const up=below<panel.scrollHeight && above>below;
+          panel.style.maxHeight=Math.max(40,up?above:below)+'px';
+          panel.style.left=Math.max(edge,Math.min(box.right-panel.offsetWidth,innerWidth-panel.offsetWidth-edge))+'px';
+          panel.style.top=Math.max(edge,up?box.top-gap-panel.offsetHeight:box.bottom+gap)+'px';
+        };
+        const editor=()=>{
           panel.replaceChildren();
-          const label=make(panel,'label','','优先推荐含以下词的卡片（空格分隔）');
-          const input=make(label,'textarea','');input.maxLength=200;input.value=data.priority_words||'';
-          button(panel,'保存偏好',()=>submit('adjust',input.value));input.focus();
-        });
-        for(const [reason,name] of [['irrelevant','不感兴趣'],['incorrect','信息有误'],['duplicate','内容重复']])
-          button(panel,name,()=>submit(reason));
+          const field=make(panel,'label','jr-feedback-field','优先推荐含以下词的卡片（空格分隔）');
+          const input=make(field,'textarea','');input.maxLength=200;input.value=data.priority_words||'';
+          button(panel,'保存偏好',()=>submit('adjust',input.value));
+          position();input.focus();
+        };
+        const populate=()=>{
+          panel.replaceChildren();
+          for(const [reason,name,path] of actions){
+            const row=make(panel,'button','jr-feedback-row');row.type='button';
+            const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+            svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+            const line=document.createElementNS(svg.namespaceURI,'path');line.setAttribute('d',path);
+            svg.append(line);row.append(svg);
+            const text=make(row,'span','',name);
+            if(reason==='adjust')make(text,'small','','告诉 Kiwi 你希望怎么改');
+            row.onclick=reason==='adjust'?editor:()=>submit(reason);
+          }
+        };
+        let watching;
+        panel.ontoggle=()=>{
+          watching?.abort();
+          if(!panel.matches(':popover-open'))return;
+          populate();position();panel.firstElementChild.focus({preventScroll:true});
+          watching=new AbortController();
+          window.addEventListener('resize',position,{signal:watching.signal});
+          window.addEventListener('scroll',position,{capture:true,signal:watching.signal});
+        };
+        panel.onkeydown=e=>{
+          const rows=[...panel.querySelectorAll('.jr-feedback-row')];
+          if(!rows.length || !['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+          e.preventDefault();
+          const i=rows.indexOf(document.activeElement);
+          rows[e.key==='Home'?0:e.key==='End'?rows.length-1:(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus();
+        };
       }
       make(a,'small','jr-kicker',label);
       make(a,'h2','',title);

@@ -241,10 +241,17 @@
 .journal[data-light=moon] .jr-button[aria-pressed=true] {background:#244e72;color:#e4f6ff;border-color:#88d5ff}
 .journal[data-light=moon] .jr-notice {background:#554633;color:#fff3d7}
 
-.jr-card:has(.jr-feedback){position:relative;overflow:visible}
-.jr-feedback{position:absolute;top:8px;right:10px;z-index:2}
-.jr-card:has(.jr-feedback[open]){z-index:4}
-.jr-feedback summary{cursor:pointer;list-style:none;text-align:center;width:32px;font-size:20px}
-.jr-feedback-panel{position:absolute;right:0;display:grid;gap:4px;min-width:130px;padding:8px;border-radius:12px;background:#f4f7fb;color:#243044;box-shadow:0 4px 18px #14213b33}
-[data-light=moon] .jr-feedback-panel{background:#29334b;color:#eef4ff}
-.jr-feedback-panel textarea{width:190px;display:block;color:inherit;background:transparent;border:1px solid currentColor}
+.jr-card:has(.jr-feedback-trigger){position:relative}
+.journal button.jr-feedback-trigger{position:absolute;top:10px;right:12px;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;line-height:1}
+.journal button.jr-feedback-trigger:hover,.journal .jr-card:has(:popover-open) .jr-feedback-trigger{background:rgb(100 115 135 / 13%)}
+.jr-feedback-panel{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(212px,calc(100vw - 16px));padding:5px;border:1px solid #2025351c;border-radius:14px;background:#fafbfd;color:#343640;box-shadow:0 8px 26px #26354821;overflow:auto;font:inherit}
+.jr-feedback-panel:popover-open{display:grid}
+:is(.dark,[data-light=moon]) .jr-feedback-panel{background:#292f40;color:#edf0f8;border-color:#ffffff25}
+.journal button.jr-feedback-row{display:grid;grid-template-columns:18px 1fr;align-items:start;gap:11px;text-align:left;width:100%;padding:9px 11px;min-height:36px;margin:0;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:15px;line-height:20px;box-shadow:none}
+.jr-feedback-row svg{width:17px;height:17px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.jr-feedback-row small{display:block;color:#657087;font-size:12px;line-height:18px;font-weight:400}
+:is(.dark,[data-light=moon]) .jr-feedback-row small{color:#b4bdd1}
+.journal .jr-feedback-row:hover,.journal .jr-feedback-row:focus-visible{background:rgb(115 134 160 / 13%)}
+.jr-feedback-panel :focus-visible,.jr-feedback-trigger:focus-visible{outline:2px solid #0096d9;outline-offset:-2px}
+.jr-feedback-field{padding:8px;font-size:13px}
+.jr-feedback-field textarea{display:block;width:100%;box-sizing:border-box;color:inherit;background:transparent;border:1px solid currentColor;margin:6px 0}
