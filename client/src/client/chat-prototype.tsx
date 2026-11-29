@@ -1,3 +1,4 @@
+import { HistoryDismiss } from './history-dismiss';
 import {AgentCards} from './agent-cards';
 import { ExecutionPlanCard } from './execution-plan-card';
 import { BriefMessage } from './brief-message';
@@ -437,6 +438,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
   }
 
   return <section className={`cp-root ${real ? "cp-live" : "cp-demo"} ${standalone ? "cp-standalone" : "cp-embedded"}`} aria-label={real ? "协作聊天" : "协作聊天原型"} data-chat-prototype>
+    {mobileList && <HistoryDismiss setOpen={setMobileList}/>}
     {!real && <div className="cp-preview-strip"><span><b>交互原型</b> 本地模拟 · 不调用模型或外部工具</span><span className="cp-preview-actions">
       {standalone && <button onClick={() => { const next = !dark; setDark(next); document.documentElement.classList.toggle("dark", next); document.documentElement.classList.toggle("light", !next); }} aria-label="切换原型主题">{dark ? "浅色" : "深色"}</button>}
       <a href="/client.html?preview=chat&live=1">连接真实伙伴 ↗</a><button onClick={() => setResetOpen(true)}>重置演示</button></span></div>}
@@ -455,8 +457,8 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
         pendingCount={pendingCount} onInbox={()=>{setInspector(true);setTab('inbox');setMobileList(false);}} busy={projectPicking||!!live?.busy} real={real}/>
 
       <div className="cp-chat">
-        <div className="cp-workspace-brand" data-tauri-drag-region><strong data-tauri-drag-region>tebb.</strong><button type="button" aria-expanded={mobileList} onClick={() => { setListView("history"); setMobileList(!mobileList); }}>会话记录</button></div>
-        <header className="cp-chat-header"><div className="cp-chat-title"><button className="cp-icon-button cp-mobile-menu" aria-label="切换会话列表" aria-expanded={mobileList} onClick={() => setMobileList(!mobileList)}>☰</button><Avatar group={conversation.kind === "group"} agent={member(conversation.coordinator)} />
+        <div className="cp-workspace-brand" data-tauri-drag-region><strong data-tauri-drag-region>tebb.</strong><button type="button" data-history-toggle aria-expanded={mobileList} onClick={() => { setListView("history"); setMobileList(!mobileList); }}>会话记录</button></div>
+        <header className="cp-chat-header"><div className="cp-chat-title"><button className="cp-icon-button cp-mobile-menu" aria-label="切换会话列表" data-history-toggle aria-expanded={mobileList} onClick={() => setMobileList(!mobileList)}>☰</button><Avatar group={conversation.kind === "group"} agent={member(conversation.coordinator)} />
           <div><h1>{conversation.title}</h1>{!!lastActivity && <time className="cp-workspace-time">{new Date(lastActivity * 1000).toLocaleString("zh-CN", {month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"})}</time>}<span className="cp-chat-subtitle">{currentProject && <span className="cp-project-breadcrumb" title={currentProject.name}><AppIcon name="folder" />{currentProject.name}<span aria-hidden="true"> / </span></span>}<span>{conversation.kind === "group" ? `你与 ${members.length} 位 Agent · ${member(conversation.coordinator)?.name} 协调` : member(conversation.coordinator)?.role}</span></span></div></div>
           <details className="cp-conversation-menu"><summary aria-label="会话操作">···</summary><div className="cp-context-actions" onClick={event=>{event.currentTarget.closest("details")!.open=false;}}>{real && !editingDraft && onProject && <button className="cp-button cp-project-button" aria-label="工作目录与权限" title={state.workspace?.primary || "打开项目文件夹与配置权限"} onClick={onProject}><AppIcon name="folder"/><span>{state.workspace?.primary?.split(/[\\/]/).pop() || "文件夹"}</span></button>}<button className="cp-button" aria-label="当前任务" aria-expanded={inspector && tab==='tasks'} onClick={() => { setInspector(!(inspector && tab==='tasks')); setTab('tasks'); }} title="任务"><AppIcon name="tasks" /></button><button className="cp-button" aria-label="聊天伙伴" onClick={() => { setInspector(!(inspector && tab==='members')); setTab('members'); }} aria-expanded={inspector && tab==='members'} title="伙伴"><AppIcon name="members" /></button><button className="cp-button" aria-label="待你处理" onClick={() => { setInspector(!(inspector && tab==='inbox')); setTab('inbox'); }} aria-expanded={inspector && tab==='inbox'} title="待办"><AppIcon name="inbox" />{pendingCount > 0 && <small className="cp-icon-count">{pendingCount}</small>}</button></div></details></header>
         {editingDraft&&<NewConversationSetup draft={editingDraft} agents={state.agents} projects={projects} busy={!!live?.busy}
