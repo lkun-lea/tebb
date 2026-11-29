@@ -27,6 +27,8 @@ def attach_activity(run, task, event):
         calls.append(record)
     if 'read_only' in data:
         record['read_only'] = data['read_only']
+    if 'deferred_calendar' in data:
+        record['deferred_calendar'] = data['deferred_calendar']
     if 'receipt' in data:
         record['receipt'] = data['receipt']
     record['state'] = data['state']

@@ -106,6 +106,45 @@ def create_spec(workspace_path=None):
                 parameters=draft['function']['parameters']), implementation=create, read_only=False)
 
 
+def complete_deferred(ticket, run_id, workspace_path):
+    from desk_companion.planning.scheduling import SchedulingService
+    from desk_companion.planning.work_board import WorkBoardService
+    from desk_companion.collaboration.review_checkpoint import calendar_scope
+    if ticket.get('scope') != calendar_scope(workspace_path):
+        raise ValueError('延期日程不属于当前账号空间。')
+    proposal = validate(ticket['proposal'],task_id=ticket['task'])
+    if proposal['source']['run_id'] != run_id:
+        raise ValueError('延期日程的原任务不匹配。')
+    board = WorkBoardService(path=workspace_path)
+    calendar = SchedulingService(board).local
+    request_id = proposal['save_request_id']
+    page = calendar.load(request_id=request_id)
+    if not page.get('ok'):
+        raise ValueError('原日程回执读取失败，请核对后再继续。')
+    previous = page.get('operation')
+    existing = next((row for row in page['events'] if row['local_id'] == proposal['id']),None)
+    fields = ('summary','start','end')
+    def matches(event):
+        return all(event.get(key) == proposal[key] for key in fields)
+    if previous or existing:
+        if previous and previous.get('state') == 'saved' and existing and matches(existing):
+            return dict(ok=True,change_state='committed',request_id=request_id,event=existing)
+        raise ValueError('原日程状态已变化，请确认原日程是否已移除或调整。')
+    if any(matches(row) for row in page['events']):
+        raise ValueError('此时段已有相同日程但来源编号不同，请确认是否就是原安排。')
+    current = board.load()
+    if not current.get('ok'):
+        raise ValueError('当前事项范围未确认。')
+    build(proposal,task_id=ticket['task'],run_id=run_id,items=current['items'])
+    action = {key:proposal[key] for key in ('summary','start','end','item_id')}
+    result = calendar.change(dict(action,type='create',request_id=request_id,local_id=proposal['id']))
+    page = calendar.load(request_id=request_id)
+    if not result.get('ok') or (page.get('operation') or {}).get('state') != 'saved' or not any(
+            row['local_id'] == proposal['id'] for row in page.get('events', [])):
+        raise ValueError('日程保存结果仍待按原编号核对。')
+    return dict(ok=True,change_state='committed',request_id=request_id,event=result.get('event'))
+
+
 def task_event(result,task_id,call_id):
     if not isinstance(result,dict)or result.get('ok')is not True or 'proposal'not in result:return None
     proposal=validate(result['proposal'],task_id=task_id)

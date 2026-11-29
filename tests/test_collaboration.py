@@ -271,6 +271,34 @@ class CollaborationTests(unittest.TestCase):
         self.assertEqual(req['collab_run'],ident)
         self.assertEqual(len(self.work.requests),2)
 
+    def test_plain_continue_stays_readonly_with_proven_deferred_calendar(self):
+        from desk_companion.collaboration.review_checkpoint import calendar_scope
+        from desk_companion.planning.calendar_proposals import build
+        ident=self.action(type='send',text='在本地日历创建复核日程')['runs'][-1]['id']
+        self.service.tick()
+        with transaction(self.service.path) as (state,_):
+            run=next(r for r in state['runs'] if r['id']==ident)
+            original=run['budget_id']
+            proposal=build(dict(summary='复核',start='2040-01-01T09:00:00+08:00',end='2040-01-01T09:30:00+08:00'),
+                           task_id=run['task'],run_id=ident)['proposal']
+            call=dict(call_id='hold',task=run['task'],tool='calendar_create',read_only=False,state='not_started',
+                      deferred_calendar=dict(scope=calendar_scope(self.service.path),proposal=proposal,revision=0),
+                      receipt=dict(tool='calendar_create',call_id='hold',read_only=False,status='failed',
+                                   result=dict(operation=dict(id=proposal['save_request_id'],state='not_started'))))
+            run.update(state='failed',kind='task',execution_steps=[dict(action='创建复核日程',effect='schedule',calls=[call])])
+        for request,expected in [('继续',False),('继续完成剩下的步骤',True)]:
+            self.action(type='send',text=request)
+            self.service.tick()
+            submitted=list(self.work.requests.values())[-1]
+            self.assertEqual(submitted['collab_run'],ident)
+            self.assertEqual(bool(submitted.get('remaining_calendar')),expected)
+            self.assertTrue(submitted['reconcile_interrupted'])
+            with transaction(self.service.path) as (state,_):
+                run=next(r for r in state['runs'] if r['id']==ident)
+                self.assertEqual(run['budget_id']==original,not expected)
+                if expected:self.assertIn(original,run['previous_budget_ids'])
+                run['state']='failed'
+
     def test_review_recovery_reuses_successful_siblings(self):
         root = dict(id='root',kind='task',state='failed',events=[],review_dependency='read',answer='')
         child = dict(id='read',parent='root',kind='task',state='failed',events=[],task='original',

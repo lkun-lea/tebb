@@ -496,6 +496,7 @@ class Collaboration:
             for step in run.get('execution_steps', []):
                 for call in step.get('calls', []):
                     call.pop('receipt',None)
+                    call.pop('deferred_calendar',None)
             for key in ("review_checkpoint", "interrupted_attempts", "input", "agent_config", "members", "context", "cursor", "task", "attempt", "parent_draft", "source_evidence", "selection", "compress_ids", "public_answer", "handoffs", "memory_snapshot", "learning_plan_ids"):
                 run.pop(key, None)
         catalog = public_catalog()
@@ -824,19 +825,26 @@ class Collaboration:
             text = text.strip()
             if conversation["title"] == "新对话": conversation["title"] = text.replace("\n", " ")[:40]
             note_refs = []
-            from desk_companion.collaboration.review_checkpoint import wants_resume, unavailable
-            if (not action.get('run') and not readonly and wants_resume(text)
+            from desk_companion.collaboration.review_checkpoint import wants_resume, wants_remaining_work, unavailable, remaining_calendar
+            if (not action.get('run') and wants_resume(text)
                     and not any(action.get(key) for key in ('new_chat','attachments','skills','sampling'))
-                    and action.get('mode', 'auto') == 'auto' and strategy == 'auto'
-                    and not str(action.get('request_id', '')).startswith('mobile-')):
+                    and action.get('mode', 'auto') == 'auto' and strategy == 'auto'):
                 previous = next((r for r in reversed(state['runs'])
                                  if r['conversation'] == conversation['id'] and not r.get('parent')), None)
-                if previous and previous.get('reconcile_interrupted') and previous['state'] in ACTIVE:
+                restricted_client = readonly or str(action.get('request_id', '')).startswith('mobile-')
+                original_agent = previous and action.get('target', previous['agent']) == previous['agent']
+                has_write_steps = previous and any(
+                    step.get('effect') in {'write', 'schedule', 'send'} for step in previous.get('execution_steps', [])
+                )
+                same_context = original_agent and not restricted_client
+                if previous and previous.get('reconcile_interrupted') and previous['state'] in ACTIVE and (same_context or has_write_steps):
                     raise ValueError('原任务正在核对，尚未结束。')
                 if (previous and previous['kind'] == 'task' and previous['state'] in {'failed','timed_out','interrupted'}
-                        and (unavailable(previous) or previous.get('review_checkpoint') or previous.get('review_dependency')
-                             or previous['state'] == 'interrupted' and previous.get('execution_steps'))
-                        and action.get('target', previous['agent']) == previous['agent']):
+                        and (same_context or has_write_steps)
+                        and (has_write_steps or unavailable(previous) or previous.get('review_checkpoint') or previous.get('review_dependency')
+                             or previous['state'] == 'interrupted' and previous.get('execution_steps'))):
+                    if not same_context:
+                        raise ValueError('请在原账号的桌面会话中由原执行伙伴接续核对，尚未执行任何操作。')
                     self._message(state, conversation['id'], 'user', text, previous['id'])
                     reply = next((m for m in state['messages'] if m.get('run') == previous['id']
                                   and m['sender'] == previous['agent']), None)
@@ -848,6 +856,10 @@ class Collaboration:
                         self._resume_dependencies(state, previous)
                     else:
                         self._resume_check(previous)
+                        previous['complete_remaining'] = bool(wants_remaining_work(text) and remaining_calendar(previous))
+                        if previous['complete_remaining'] and previous.get('budget_id'):
+                            # A new user turn owns this bounded execution attempt. Keep the old ledger intact.
+                            previous.setdefault('previous_budget_ids', []).append(previous.pop('budget_id'))
                     return
             if action.get("run"):
                 run = next((r for r in state["runs"] if r["id"] == action["run"] and r["conversation"] == conversation["id"]), None)
@@ -1131,6 +1143,7 @@ class Collaboration:
     def _resume_check(run):
         run['reconcile_interrupted'] = True
         run.setdefault('interrupted_attempts', []).append(run['task'])
+        run.pop('complete_remaining', None)
         run['parent_draft'] = run.get('review_checkpoint', {}).get('candidate') or run.get('answer', '')
         if run.get('review_checkpoint') is None and run.get('feedback_check'):
             run['review_checkpoint'] = dict(candidate=run['parent_draft'], receipts=[])
@@ -1139,9 +1152,9 @@ class Collaboration:
         advance(run, 'task', status='接续核对原回执与剩余步骤', preserve_answer=True)
 
     def _finish(self, state, run, status, error=""):
-        from desk_companion.collaboration.review_checkpoint import unavailable, summary
+        from desk_companion.collaboration.review_checkpoint import unavailable, summary, remaining_calendar
         review_pending = (status in {'failed','timed_out','interrupted'} and
-                          (unavailable(run) or run.get('review_checkpoint') and (run.get('reconcile_interrupted') or not run.get('feedback_check'))))
+                          (remaining_calendar(run) or unavailable(run) or any(c.get('id','').startswith('unverified_write_') for c in run.get('feedback_check',{}).get('checks',[])) or run.get('review_checkpoint') and (run.get('reconcile_interrupted') or not run.get('feedback_check'))))
         if review_pending:
             run['answer'] = summary(run)
         elif status == 'succeeded' or run.get('feedback_check'):
@@ -1219,7 +1232,10 @@ class Collaboration:
                         coding_root=run.get('development_task') and not run.get('parent')
                         tier='coding' if coding_root else default_tier(run['kind'],run['agent_config'])
                         limits=execution_limits('coder' if coding_root else run['agent'],run['agent_config'].get('tools',()))
-                        run['budget_id']=(parent or{}).get('budget_id')or ledger.create('collab:'+run['id'],tier,limits['task_timeout']*1000,
+                        owner='collab:'+run['id']
+                        if run.get('complete_remaining'):
+                            owner+=f":remaining:{run['attempt']}"
+                        run['budget_id']=(parent or{}).get('budget_id')or ledger.create(owner,tier,limits['task_timeout']*1000,
                             prior_usage_unknown=bool(run.get('calls')or run.get('tool_calls')or run.get('attempt')or run.get('phases')))
                     if not run.get('parent')and ledger.read(run['budget_id'])['status']=='finished':ledger.resume(run['budget_id'])
                     if run['kind']=='task'and not run.get('parent'):ledger.choose_tier(run['budget_id'],default_tier(run['kind'],run['agent_config']))
@@ -1243,8 +1259,10 @@ class Collaboration:
                             request['card_revision_target'] = run['card_revision_target']
                     if run.get('reconcile_interrupted'):
                         request['reconcile_interrupted'] = True
-                        from desk_companion.collaboration.review_checkpoint import recovery_receipts
+                        from desk_companion.collaboration.review_checkpoint import recovery_receipts, remaining_calendar
                         request['resume_receipts'] = recovery_receipts(run)
+                        if run.get('complete_remaining'):
+                            request['remaining_calendar'] = remaining_calendar(run)
                         observed = []
                         for prior in run.get('interrupted_attempts', [])[-3:]:
                             try:

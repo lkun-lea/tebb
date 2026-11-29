@@ -10,6 +10,45 @@ FIELDS=dict(summary='核对项目启动',start='2040-01-02T09:00:00+08:00',end='
 
 
 class CalendarProposalTests(unittest.TestCase):
+    def test_only_dispatch_proven_remaining_step_can_write_and_is_read_back_once(self):
+        from pathlib import Path
+        from desk_companion.collaboration.review_checkpoint import calendar_scope, remaining_calendar, wants_remaining_work
+        from desk_companion.planning.calendar_proposals import complete_deferred
+        from desk_companion.planning.work_board import WorkBoardService
+        from desk_companion.planning.scheduling import SchedulingService
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ,DESK_COMPANION_DATA_DIR=directory):
+            workspace=Path(directory)/'workspace.sqlite3'
+            first=build(dict(FIELDS,item_id='',summary='初读'),task_id='first-task',run_id='root')['proposal']
+            second=build(dict(FIELDS,item_id='',summary='复核'),task_id='second-task',run_id='root')['proposal']
+            local=SchedulingService(WorkBoardService(path=workspace)).local
+            local.change(dict(type='create',summary=first['summary'],start=first['start'],end=first['end'],
+                              request_id=first['save_request_id'],local_id=first['id'],item_id=''))
+            first_call=dict(call_id='first',task='first-task',tool='calendar_create',read_only=False,state='returned',
+                            receipt=dict(call_id='first',tool='calendar_create',read_only=False,status='returned',
+                                         result=dict(ok=True,change_state='committed',request_id=first['save_request_id'])))
+            call=dict(call_id='second',task='second-task',tool='calendar_create',read_only=False,state='not_started',
+                      receipt=dict(call_id='second',tool='calendar_create',read_only=False,status='failed',
+                                   result=dict(operation=dict(state='not_started',id=second['save_request_id']))),
+                      deferred_calendar=dict(proposal=second,revision=0,scope=calendar_scope(workspace)))
+            run=dict(id='root',agent='tebb',execution_steps=[dict(effect='schedule',calls=[first_call]),
+                     dict(effect='schedule',calls=[call])])
+            self.assertFalse(wants_remaining_work('继续'))
+            self.assertTrue(wants_remaining_work('继续完成剩下的步骤'))
+            ticket,=remaining_calendar(run)
+            for changes in [dict(updates=['改期']),dict(id='another'),dict(learning_plan_ids=[])]:
+                self.assertFalse(remaining_calendar(dict(run,**changes)))
+            for state in ('running','returned','failed'):
+                changed=copy.deepcopy(run);changed['execution_steps'][1]['calls'][0]['state']=state
+                self.assertFalse(remaining_calendar(changed))
+            missing=copy.deepcopy(run)
+            del missing['execution_steps'][1]['calls'][0]['receipt']
+            self.assertFalse(remaining_calendar(missing))
+            with self.assertRaises(ValueError):
+                complete_deferred(ticket,'root',Path(directory)/'another-account.sqlite3')
+            self.assertEqual(complete_deferred(ticket,'root',workspace)['request_id'],second['save_request_id'])
+            self.assertTrue(complete_deferred(ticket,'root',workspace)['ok'])
+            self.assertEqual({e['local_id'] for e in local.load()['events']},{first['id'],second['id']})
+
     def setUp(self):
         self.items=[dict(id='work-item-one',title='合成事项',archived=False)];self.calls=[]
         self.proposal=build(FIELDS,task_id='task-one',run_id='run-one',items=self.items)['proposal']

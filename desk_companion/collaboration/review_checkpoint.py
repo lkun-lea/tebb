@@ -1,5 +1,8 @@
 """Conversation-scoped recovery after an independent review could not finish."""
+import hashlib
 import json
+import os
+from pathlib import Path
 import re
 
 from desk_companion.collaboration.feedback import operation_fact
@@ -11,6 +14,46 @@ def wants_resume(text):
               r'(?:任务|清单|计划|未完成的部分|剩下的(?:步骤|部分)|剩余步骤)?')
     return bool(re.fullmatch(r'(?:请|麻烦)?(?:帮我)?(?:继续|接着|接续|恢复)'
                              + rf'(?:{verb}?{target}|{target}{verb}?)[吧。！!\s]*', text.strip()))
+
+
+def wants_remaining_work(text):
+    return wants_resume(text) and any(word in text for word in ('完成','执行','处理','做'))
+
+
+def calendar_scope(path):
+    canonical = os.path.normcase(str(Path(path).resolve()))
+    return hashlib.sha256(canonical.encode('utf8')).hexdigest()
+
+
+def missing_write_steps(steps):
+    return [s['action'] for s in steps if s.get('effect') in {'write','send','schedule'}
+            and not any(c.get('read_only') is False or c.get('receipt') for c in s.get('calls', []))]
+
+
+def remaining_calendar(run):
+    """Only a pre-dispatch deferral from the same root, revision and schedule step is executable."""
+    if run.get('parent') or run.get('agent') != 'tebb' or run.get('learning_plan_ids') is not None:
+        return []
+    from desk_companion.collaboration.feedback import pending_operations
+    if any(op['write_attempted'] for op in pending_operations(recovery_receipts(run))):
+        return []
+    eligible = []
+    for number, step in enumerate(run.get('execution_steps', []), 1):
+        writes = [c for c in step.get('calls', []) if c.get('read_only') is not True]
+        if missing_write_steps(run['execution_steps'][:number-1]):
+            break
+        if step.get('effect') != 'schedule' or len(writes) != 1:
+            continue
+        call = writes[0]
+        ticket = call.get('deferred_calendar', {})
+        op = call.get('receipt', {}).get('result', {}).get('operation', {})
+        proposal = ticket.get('proposal', {})
+        if (op.get('state') == 'not_started' and op.get('id') and op['id'] == proposal.get('save_request_id')
+                and call.get('tool') == 'calendar_create' and call.get('state') == 'not_started'
+                and ticket.get('scope') and ticket.get('revision') == len(run.get('updates', []))
+                and ticket.get('proposal', {}).get('source') == dict(task_id=call['task'],run_id=run['id'])):
+            eligible.append(dict(step=number,call_id=call['call_id'],task=call['task'],scope=ticket['scope'],proposal=ticket['proposal']))
+    return eligible
 
 
 def compact_receipt(receipt):
@@ -88,7 +131,7 @@ def summary(run):
             if result.get('operation', {}).get('state') == 'not_started':
                 return label + '：未执行'
             if fact['unclear']:
-                return label + '：操作结果未知，须查原回执'
+                return label + '：操作结果未知，须查原回执；查不到时，请确认原操作的对象、时间及是否已生效。'
             if receipt['status'] == 'failed' or result.get('ok') is False:
                 return label + '：调用失败'
             if receipt['read_only']:
@@ -105,10 +148,14 @@ def summary(run):
         for call in step.get('calls', []):
             matched.add(call['call_id'])
             details.append(describe(call, by_id.get(call['call_id'])))
+        if not details and step.get('effect') in {'schedule','write','send'}:
+            details.append('缺少执行回执，请先核对原操作编号；无法查明时需确认具体对象和当前状态。')
         lines.append(f"{index}. {step['action']} — " + ('；'.join(details) if details else '未记录执行回执'))
     for receipt in receipts:
         if receipt['call_id'] not in matched:
             lines.append('• ' + describe(receipt, receipt))
+    if remaining_calendar(run):
+        lines.append('已有明确未开始的本地日程步骤。回复“继续完成剩下的步骤”可按原时段执行。')
     lines.extend('待核验：' + message for message in outstanding if message)
     lines.append('整项交付待核验。回复“继续”可从原回执接续核对。' if not run.get('parent')
                  else '此项交付仍待核验。')

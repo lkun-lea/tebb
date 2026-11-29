@@ -422,7 +422,14 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
     def extra_call(name, arguments):
         from desk_companion.tasks.task_budgets import current
         from desk_companion.observability.usage_observer import invoke_tool
-        if current():current().tool(extra.get(name,{}).get('read_only',name not in{'workspace_write','workspace_run','build_chart'}),name)
+        if current():
+            try:
+                current().tool(extra.get(name,{}).get('read_only',name not in{'workspace_write','workspace_run','build_chart'}),name)
+            except Exception as exc:
+                if name != 'calendar_create':
+                    raise
+                return dict(ok=False,error=str(exc).replace(model['api_key'],'[已隐藏]')[:800],budget_denied=True,operation=dict(state='not_started'),
+                            predispatch_denied=True)
         if name=='build_chart':
             return invoke_tool(name,build_chart,arguments,sources,request.get('source_scope',request['collab_run']),emit)
         snapshot = request.get('workspace')
@@ -560,7 +567,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                 checkout=checkout_source(result) if name=='project_prepare' else None
                 if checkout:
                     sources.append(checkout);emit('evidence',dict(kind='repository_checkout',sources=[checkout]))
-            if isinstance(result,dict) and result.get('ok') is False and name not in {'calendar_change','automation_save','automation_manage','calendar_query','work_item_move'} and name not in TOOL_OPERATIONS: raise ValueError(result.get('error','工具操作未成功'))
+            if isinstance(result,dict) and result.get('ok') is False and name not in {'calendar_create','calendar_change','automation_save','automation_manage','calendar_query','work_item_move'} and name not in TOOL_OPERATIONS: raise ValueError(result.get('error','工具操作未成功'))
             discovered.update(url_key(url) for url in urls(json.dumps(result,ensure_ascii=False) if not isinstance(result,str) else result))
             if name == 'github_repository' and result.get('source'):
                 sources.append(result['source']); emit('evidence',dict(kind='github',sources=[result['source']]))
@@ -574,11 +581,36 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             if name in project.READ_TOOLS and isinstance(exc,(OSError,ValueError)):
                 from desk_companion.projects.workspace_feedback import read_error
                 result.update(read_error(exc))
-            if isinstance(exc,BudgetExceeded):result.update(budget_denied=True,operation=dict(state='not_started'))
+            if isinstance(exc,BudgetExceeded):result.update(budget_denied=True)
             emit('tool_end',dict(tool=name,status='failed',error=reason))
 
         tool_receipts.append(dict(tool=name,call_id=call_id,arguments=arguments,result=result,read_only=extra[name].get('read_only',False)))
         return ToolOutcome(not isinstance(result,dict)or result.get('ok')is not False,json.dumps(result,ensure_ascii=False)if not isinstance(result,str)else result)
+
+    deferred_in_attempt = set()
+
+    def defer_calendar(call_id, step, args):
+        steps = request.get('execution_steps', [])
+        if (request.get('reconcile_interrupted') or role.get('id') != 'tebb' or request.get('parent_run')
+                or type(step) is not int or not 1 <= step <= len(steps) or steps[step-1]['effect'] != 'schedule'):
+            return False
+        from desk_companion.planning.calendar_proposals import tool_spec
+        from desk_companion.collaboration.review_checkpoint import calendar_scope, compact_receipt
+        try:
+            proposal = tool_spec(request['collab_path'])['implementation'](args)['proposal']
+        except (ValueError,KeyError,TypeError):
+            return False
+        proof = dict(ok=False,operation=dict(id=proposal['save_request_id'],state='not_started'))
+        receipt = dict(tool='calendar_create',call_id=call_id,read_only=False,result=proof)
+        if tool_receipts and tool_receipts[-1]['call_id'] == call_id:
+            tool_receipts[-1] = receipt
+        else:
+            tool_receipts.append(receipt)
+        deferred_in_attempt.add(proposal['save_request_id'])
+        emit('step_activity',dict(step=step,call_id=call_id,tool='calendar_create',read_only=False,
+             state='not_started',receipt=compact_receipt(receipt),
+             deferred_calendar=dict(scope=calendar_scope(request['collab_path']),revision=applied,proposal=proposal)))
+        return True
 
     def prepare_turn():
         nonlocal catalog_message,turn_message,budget_message,finishing,handoff_finish,time_finishing,time_stage
@@ -620,7 +652,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         if repair.used:tools=[t for t in tools if t['function']['name']in{'web_search','web_fetch','submit_deliverable'}or repair.allows(t['function']['name'],extra.get(t['function']['name'],{}))]
         if any(p['write_attempted']for p in feedback.pending_operations(tool_receipts)):
             tools=[t for t in tools if t['function']['name']in{'web_search','web_fetch','submit_deliverable','build_chart'}or extra.get(t['function']['name'],{}).get('read_only')is True]
-        if request.get('reconcile_interrupted'):
+        if request.get('reconcile_interrupted') or deferred_in_attempt:
             tools = [t for t in tools if t['function']['name'] in {'web_search','web_fetch','submit_deliverable'}
                      or extra.get(t['function']['name'], {}).get('read_only') is True]
         if finishing: tools=[t for t in tools if t['function']['name']=='submit_deliverable']
@@ -675,6 +707,38 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
     from desk_companion.collaboration.readonly_research import ReadonlyLoop, eligible_child, READ_TOOLS
     if preview:
         return dict(messages=messages, tools=prepare_turn(), selection=selection)
+    if request.get('remaining_calendar'):
+        from desk_companion.planning.calendar_proposals import complete_deferred
+        from desk_companion.collaboration.review_checkpoint import compact_receipt
+        if not request.get('reconcile_interrupted') or 'calendar_create' not in extra or request.get('parent_run'):
+            raise PublicFailure('当前任务没有原日程的接续权限。')
+        from desk_companion.collaboration.store import read_snapshot
+        from desk_companion.collaboration.review_checkpoint import remaining_calendar
+        for ticket in request['remaining_calendar']:
+            live = read_snapshot(request['collab_path'])
+            owner = next((r for r in live['runs'] if r['id'] == request['collab_run']
+                          and r['conversation'] == request['conversation']), {})
+            if not owner.get('complete_remaining') or owner.get('state') not in {'queued','running'} or ticket not in remaining_calendar(owner):
+                raise PublicFailure('原步骤或授权范围已变化，请核对当前会话的日程回执。')
+            call_id = 'resume-' + ticket['call_id']
+            activity = dict(step=ticket['step'],tool='calendar_create',call_id=call_id,read_only=False)
+            if scope:
+                scope.tool(False,'calendar_create')
+            emit('step_activity',dict(activity,state='running'))
+            emit('tool_start',dict(tool='calendar_create',read_only=False))
+            try:
+                result = complete_deferred(ticket,request['collab_run'],request['collab_path'])
+            except Exception:
+                result = dict(ok=False,operation=dict(id=ticket['proposal']['save_request_id'],state='unknown'))
+            receipt = dict(tool='calendar_create',call_id=call_id,read_only=False,result=result)
+            tool_receipts.append(receipt)
+            emit('tool_end',dict(tool='calendar_create',status='success' if result['ok'] else 'failed'))
+            emit('step_activity',dict(activity,state='returned' if result['ok'] else 'failed',receipt=compact_receipt(receipt)))
+            messages.append(dict(role='user',content='原本地日程接续读回：'+json.dumps(result,ensure_ascii=False)))
+            if not result['ok']:
+                proposal=ticket['proposal']
+                raise PublicFailure(f"请核对「{proposal['summary']}」在 {proposal['start']} 至 {proposal['end']} 是否已经存在或改期。"
+                                    f"原操作编号 {proposal['save_request_id']}；在确认前保留当前状态。")
     atlas_loop=None
     requested_atlas=request.get('execution_runtime')=='atlas_readonly'
     if requested_atlas and eligible_child(request):
@@ -827,6 +891,9 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             for call in calls:
                 function = call.get("function") or {}
                 name=function["name"]
+                if deferred_in_attempt and name not in {'web_search','web_fetch','submit_deliverable'} and extra.get(name,{}).get('read_only') is not True:
+                    messages.append(dict(role='tool',tool_call_id=call['id'],content='原清单已暂停写入；该调用未执行。请如实交付现有回执。'))
+                    continue
                 if repair.used and name not in {'web_search','web_fetch'}and not repair.allows(name,extra.get(name,{})):
                     messages.append(dict(role='tool',tool_call_id=call['id'],content='定向纠错阶段不重复执行写入/命令；保留原operation回执，使用只读查询核对或如实标记未完成。'))
                     emit('repair_tool_blocked',dict(tool=name,reason='mutation_during_repair'));continue
@@ -835,6 +902,10 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                     messages.append(dict(role='tool',tool_call_id=call['id'],content='原写入/执行结果仍未知，本次操作未执行。只能按原operation编号只读核对，或如实保留未完成状态；不能再次创建/发送。'))
                     emit('unknown_operation_blocked',dict(tool=name,call_id=call['id'],operation_ids=[p['operation_id']for p in pending]));continue
                 if finishing or scope and scope.time_for_finish(time_stage):
+                    if name == 'calendar_create' and not finishing:
+                        args = json.loads(function.get('arguments') or '{}')
+                        if isinstance(args,dict):
+                            defer_calendar(call['id'],args.pop('execution_step',None),args)
                     messages.append(dict(role='tool',tool_call_id=call['id'],content='已保留收尾模型调用用于交付，本次工具未执行。请据已有证据交付。'))
                     continue
                 arguments = json.loads(function.get("arguments") or "{}")
@@ -850,6 +921,10 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                     serialized = json.dumps(arguments, ensure_ascii=False)
                     if len(serialized) <= 1500 and len(outcome.text) <= 12000:
                         emit('step_observation', dict(call_id=call['id'], tool=name, arguments=serialized, result=outcome.text))
+                if (track and name == 'calendar_create' and tool_receipts and
+                        tool_receipts[-1]['result'].get('predispatch_denied') and defer_calendar(call['id'],step,arguments)):
+                    messages.append(dict(role='tool',tool_call_id=call['id'],content=outcome.text))
+                    continue
                 if track:
                     if not activity['read_only'] and tool_receipts and tool_receipts[-1]['call_id'] == call['id']:
                         from desk_companion.collaboration.review_checkpoint import compact_receipt
@@ -932,6 +1007,17 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                     '已取得工作区读取回执。' if read_ok else '未取得成功的工作区读取回执。'))
             emit('feedback_draft',dict(answer=text))
             if audit is not None:emit('citation_check',audit)
+            if request.get('reconcile_interrupted'):
+                from desk_companion.collaboration.review_checkpoint import missing_write_steps
+                for number, action in enumerate(missing_write_steps(request.get('execution_steps', []))):
+                    feedback_checks.append(feedback.check(f'unverified_write_{number}','task_acceptance','unknown',
+                        f'“{action}”缺少可对应的写入回执。请确认原操作的对象和编号，或核对当前状态后明确是否另行执行。'))
+            saved_ids = {r['result'].get('request_id') for r in tool_receipts if isinstance(r.get('result'),dict)
+                         and r['result'].get('change_state') == 'committed'}
+            if any(r['tool'] == 'calendar_create' and isinstance(r.get('result'),dict)
+                   and isinstance(op := r['result'].get('operation'),dict) and op.get('state') == 'not_started'
+                   and op.get('id') and op['id'] not in saved_ids for r in tool_receipts):
+                feedback_checks.append(feedback.check('deferred_operation','task_acceptance','fail','原计划还有明确未开始的操作。'))
             assessment=feedback.report(feedback_checks,receipts=tool_receipts)
             if assessment['ok'] and (not workspace_question or applied) and (sources or delivering or tool_receipts or role.get('tools')or role.get('id')=='tebb'or request.get('require_execution')):
                 from desk_companion.collaboration.review_checkpoint import compact_receipt
