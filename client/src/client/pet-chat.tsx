@@ -20,14 +20,25 @@ export function PetChat({backend}:{backend?:BackendInfo}){
   useEffect(()=>{
     if(!visible)return;
     let live=true,timer:number;
+    let attemptedDay='', lastAttempt=0;
     async function load(){
       try{
         const info=backend||await backendInfo();
         const board=await rpc<PetBoard>(info,'today_board');
-        const schedule=await rpc<SchedulePage>(info,'load_schedule',{day:board.day,refresh:false}).catch(()=>null);
+        let schedule=await rpc<SchedulePage>(info,'load_schedule',{day:board.day,refresh:false}).catch(()=>null);
+        if (!live) return;
+        const stale = (page:SchedulePage|null) => !page?.checked_at || Date.now()-Date.parse(page.checked_at)>300_000;
+        if ((!schedule?.events_valid || stale(schedule)) && (attemptedDay!==board.day || Date.now()-lastAttempt>60_000)) {
+          attemptedDay=board.day; lastAttempt=Date.now();
+          const updated=await rpc<SchedulePage>(info,'load_schedule',{day:board.day,refresh:true}).catch(()=>null);
+          if(updated?.ok) schedule=updated;
+          else if(schedule) schedule={...schedule,events_valid:false,events_error:'刷新失败'};
+        }
         if(live){
           setRows(petRows(board,schedule?.events||[]));setDay(board.day);
-          setWarning(schedule?.events_valid?'':'日程未能完整读取');
+          setWarning(!schedule?.events_valid || schedule.events_error
+            ? (schedule?.checked_at?'飞书日程更新失败，显示上次读取的安排。':'飞书日程暂未读到，已读取的事项仍可查看。')
+            : stale(schedule)?'飞书日程缓存已过期。':'');
         }
       }catch{if(live){setWarning('今日看板读取失败');setDay('');setRows([])}}
       if(live)timer=window.setTimeout(load,15000);

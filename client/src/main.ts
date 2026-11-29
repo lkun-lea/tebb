@@ -72,6 +72,13 @@ function placeBubble(): void {
     left = bounds.x + bounds.w / 2 - width / 2;
   }
   left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+  if (feedbackBubble) {
+    const display = window.screen as Screen & {availTop?:number; availLeft?:number};
+    const minTop = Math.max(8, (display.availTop ?? 0) - window.screenY + 8);
+    const minLeft = Math.max(8, (display.availLeft ?? 0) - window.screenX + 8);
+    top = Math.min(window.innerHeight-height-8, Math.max(minTop, top));
+    left = Math.min(window.innerWidth-width-8, Math.max(minLeft, left));
+  }
   bubbleEl.style.left = `${left}px`;
   bubbleEl.style.top = `${top}px`;
 }
@@ -84,6 +91,14 @@ function renderBubble(): void {
   bubbleEl.textContent = bubble.text;
   if(feedbackBubble&&feedback.current){
     const key=feedback.current.key;
+    const [title, status, summary] = feedback.current.text.split('\n');
+    bubbleEl.replaceChildren();
+    for (const [tag, value] of [['small', status], ['strong', title], ['p', summary]]) {
+      if (!value) continue;
+      const line = document.createElement(tag);
+      line.textContent = value;
+      bubbleEl.append(line);
+    }
     const detail=document.createElement('button');
     detail.type='button';detail.className='pet-trace-link';detail.textContent='运行详情 ›';
     detail.onclick=event=>{

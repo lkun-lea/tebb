@@ -5,7 +5,7 @@ export type Feedback = { key:string; text:string; error:boolean; working:boolean
 const active = (run:FeedbackRun) => ['pending','queued','running','waiting','cancelling'].includes(run.state);
 const labels:Record<string,string> = {pending:'已收到',queued:'排队中',running:'处理中',waiting:'等待前序任务',cancelling:'正在停止',succeeded:'已完成',failed:'失败',timed_out:'超时',cancelled:'已停止',interrupted:'已中断',needs_input:'等你答复'};
 function brief(value:string,limit:number){
-  const words=Array.from(value.trim().replace(/\s+/g,' '));
+  const words=Array.from(value.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/(?:^|\n)\s*(?:#{1,6}\s+|[-*>]\s+)/g,' ').replace(/\*\*|__|\x60/g,'').trim().replace(/\s+/g,' '));
   return words.length>limit?words.slice(0,limit-1).join('')+'…':words.join('');
 }
 

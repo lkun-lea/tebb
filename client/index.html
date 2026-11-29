@@ -48,6 +48,13 @@
       }
       #bubble[data-execution="true"] {width: min(236px, calc(100vw - 16px));max-width:none;max-height:none;overflow:visible;font-size:13px;line-height:1.38;background:hsl(var(--card)/.96);color:hsl(var(--foreground));border-color:hsl(var(--border))}
       #bubble[data-execution="true"][data-kind="error"] {color:hsl(var(--foreground));border-color:hsl(var(--destructive))}
+      #bubble[data-execution="true"] {display:grid;gap:6px;padding:12px 14px;background:#f1f6fc;color:#202c41;border:1px solid #cad6e5;white-space:normal;line-height:1.45}
+      .dark #bubble[data-execution="true"] {background:#263247;color:#f2f6ff;border-color:#536078}
+      #bubble[data-execution="true"].hidden {display:none}
+      #bubble small {font-size:11px;line-height:16px}
+      #bubble strong {font-size:15px;line-height:20px}
+      #bubble p {margin:0;font-size:13px;line-height:18px}
+      #bubble .pet-trace-link {justify-self:start;color:inherit;padding:4px 0 0;text-decoration:underline;text-underline-offset:3px}
       .pet-trace-link {display:block;background:transparent;color:hsl(var(--foreground));border:0;padding:3px 0;font:inherit;cursor:pointer}
       #bubble::-webkit-scrollbar { width: 6px; height: 6px; }
       #bubble::-webkit-scrollbar-track, #bubble::-webkit-scrollbar-corner { background: transparent; }

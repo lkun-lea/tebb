@@ -92,7 +92,7 @@ test('visible pet reads the account board and calendar, opens the original day, 
  const called=[],native=[],sent=[];
  const pref={time:'08:30',focus:'both'};
  const {PetChat}=load('pet-chat',{
-   './api':{rpc:async(_,method,args)=>{called.push([method,args]);return method==='today_board'?{day:'2026-11-29',preferences:{project:'',morning:pref,evening:pref},projects:[],events:[],questions:[{run:'abc',title:'评审日期',prompt:'周二还是周三？'}]}:{events_valid:true,events:[]}}},
+   './api':{rpc:async(_,method,args)=>{called.push([method,args]);return method==='today_board'?{day:'2026-11-29',preferences:{project:'',morning:pref,evening:pref},projects:[],events:[],questions:[{run:'abc',title:'评审日期',prompt:'周二还是周三？'}]}:{ok:true,checked_at:new Date().toISOString(),events_valid:true,events:[]}}},
    '@tauri-apps/api/core':{isTauri:()=>true,invoke:async(name,args)=>{native.push([name,args]);return name==='get_pet_chat_state'?{visible:true,pinned:false}:undefined}},
    '@tauri-apps/api/event':{listen:async()=>()=>{},emitTo:async(...args)=>sent.push(args)}
  });
@@ -107,4 +107,26 @@ test('visible pet reads the account board and calendar, opens the original day, 
  await act(async()=>{view.root.findByProps({'aria-label':'关闭今日看板'}).props.onClick()});
  assert(native.some(([n,a])=>n==='set_pet_chat_visible'&&a.visible===false));
  act(()=>view.unmount());
+});
+
+test('cold and expired calendar reads refresh while a failed refresh preserves board content',async()=>{
+ global.window={setTimeout:()=>1,clearTimeout(){}};
+ const period={time:'08:30',focus:'both'};
+ const board={day:'2026-11-29',preferences:{project:'',morning:period,evening:period},projects:[],events:[],questions:[]};
+ const fresh={ok:true,events_valid:true,events:[],checked_at:new Date().toISOString()};
+ const cold={...fresh,events_valid:false,checked_at:''};
+ for(const [cache,remote,expected] of [
+   [cold,fresh,'此刻没有待处理的要事'],
+   [cold,{...cold,events_error:'offline'},'飞书日程暂未读到'],
+   [{...fresh,checked_at:'2020-01-01T08:00:00Z'},{ok:false},'飞书日程更新失败'],
+ ]){
+   const reads=[];
+   const {PetChat}=load('pet-chat',{
+     './api':{rpc:async(_,method,args)=>{if(method==='today_board')return board;reads.push(args.refresh);return args.refresh?remote:cache}},
+     '@tauri-apps/api/core':{isTauri:()=>false},
+     '@tauri-apps/api/event':{}
+   });
+   let view;await act(async()=>{view=create(React.createElement(PetChat,{backend:{port:1,token:'fixture'}}))});
+   assert.deepEqual(reads,[false,true]);assert(text(view.root).includes(expected));act(()=>view.unmount());
+ }
 });
