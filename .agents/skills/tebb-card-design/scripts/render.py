@@ -7,6 +7,7 @@ import re
 from html import escape
 from pathlib import Path
 
+ARCHIVE_TYPES = {'.md', '.txt', '.pdf', '.png', '.jpg', '.jpeg'}
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 
 
@@ -32,14 +33,24 @@ def indexed(rows):
     return result
 
 
+def source_fields(source):
+    """Only a legacy leading archive locator followed by § is routing metadata."""
+    evidence = source.get('evidence', '').strip()
+    locator, marker, excerpt = evidence.partition(' § ')
+    href = source.get('href')
+    if (marker and locator.startswith('archive/') and Path(locator).suffix.lower() in ARCHIVE_TYPES
+            and (href is None or href == locator)):
+        href = locator
+        evidence = excerpt.strip()
+    description = source.get('description') or evidence
+    context = evidence if evidence and description != evidence else ''
+    return href, description, context
+
+
 def source_target(source, input_dir, output_dir, hosts):
-    target = source.get('href')
+    target, _, _ = source_fields(source)
     if target is None:
-        # Earlier manifests used an explicit archive locator before the section sign.
-        locator = source['evidence'].split(' § ', 1)[0]
-        if not locator.startswith('archive/') or ' § ' not in source['evidence']:
-            return None
-        target = locator
+        return None
     if not isinstance(target, str) or not target or any(ord(c) < 32 for c in target) or '\\' in target:
         raise ValueError('Invalid source target')
     url = urlsplit(target)
@@ -50,7 +61,7 @@ def source_target(source, input_dir, output_dir, hosts):
     file = (input_dir / target).resolve(strict=True)
     archive = input_dir / 'archive'
     if (not file.is_relative_to(archive) or not file.is_file()
-            or file.suffix.lower() not in {'.md', '.txt', '.pdf', '.png', '.jpg', '.jpeg'}):
+            or file.suffix.lower() not in ARCHIVE_TYPES):
         raise ValueError(f'Invalid archive file: {source["id"]}')
     try:
         return quote(Path(os.path.relpath(file, output_dir)).as_posix())
@@ -63,9 +74,28 @@ def sources(ids, library):
     for key in dict.fromkeys(ids):
         source = library[key]
         href = source.get('_target')
-        link = f'<a href="{text(href)}" target="_blank" rel="noopener noreferrer">打开原资料</a>' if href else ''
-        tiles.append(f'<details class="source" data-source-id="{key}"><summary>▤　{text(source["title"])}'
-                     f'<small>{text(source["kind"])}</small></summary><p>{text(source["evidence"])}</p>{link}</details>')
+        _, description, context = source_fields(source)
+        kind = source['kind']
+        if '视频' in kind:
+            icon = '<path d="m8 5 10 7-10 7z"/>'
+        elif '记录' in kind:
+            icon = '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'
+        else:
+            icon = '<path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6"/>'
+        glyph = f'<svg aria-hidden="true" viewBox="0 0 24 24">{icon}</svg>'
+        content = (f'<span class="source-icon">{glyph}</span><span class="source-copy">'
+                   f'<small>{text(kind)}</small><strong>{text(source["title"])}</strong>')
+        if description:
+            content += f'<span class="source-description">{text(description)}</span>'
+        if context:
+            content += f'<span class="source-context">{text(context)}</span>'
+        content += '</span>'
+        attrs = f'class="source" data-source-id="{key}"'
+        if href:
+            tiles.append(f'<a {attrs} href="{text(href)}" target="_blank" rel="noopener noreferrer">'
+                         + content + '<span class="source-arrow" aria-hidden="true">↗</span></a>')
+        else:
+            tiles.append(f'<div {attrs}>' + content + '</div>')
     return '<div class="sources">' + ''.join(tiles) + '</div>' if tiles else ''
 
 
@@ -147,6 +177,11 @@ def main():
                 tab.locator('article').screenshot(path=args.output / (key + '.png'))
                 tab.locator('.menu summary').click()
                 tab.locator('article').screenshot(path=args.output / (key + '.menu.png'))
+                tab.locator('.menu summary').click()
+                for stage in tab.get_by_role('tab').all():
+                    stage.click()
+                    panel = stage.get_attribute('aria-controls')
+                    tab.locator('article').screenshot(path=args.output / (key + '.' + panel + '.png'))
             browser.close()
 
 

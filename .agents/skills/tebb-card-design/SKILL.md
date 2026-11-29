@@ -15,11 +15,11 @@ description: 为 tebb 设计和批量渲染有资料依据的学习路线、事�
 python .agents/skills/tebb-card-design/scripts/render.py .agents/skills/tebb-card-design/assets/example.json output/card-preview
 ```
 
-需要 PNG 时，在同一 Python 环境运行 `python -m pip install playwright` 和 `python -m playwright install chromium`，再执行上述命令并追加 `--png`。已有 Edge 时可用 `--png --channel msedge`。每张卡输出以卡片 ID 命名的 HTML、默认 PNG 和展开菜单的 .menu.png。打开任一 HTML 可以展开资料或菜单；反馈和业务动作只展示预览状态。
+需要 PNG 时，在同一 Python 环境运行 `python -m pip install playwright` 和 `python -m playwright install chromium`，再执行上述命令并追加 `--png`。已有 Edge 时可用 `--png --channel msedge`。每张卡输出以卡片 ID 命名的 HTML、默认 PNG 和展开菜单的 .menu.png。路线还导出每个阶段的 .stage-ID.png。打开任一 HTML 可以切换节点、打开原文或展开菜单；反馈和业务动作只展示预览状态。
 
 ## 内容约定
 
-照 [批量样例](assets/example.json) 准备 UTF-8 JSON。顶层 sources 保存原始材料的 id、title、kind、evidence；cards 一次接收多张卡。每张卡包含 id、kind、category、title、summary、items，按需提供 actions。每个 item 有独立 id、label、detail、source_ids。ID 使用小写 ASCII 字母起始及字母、数字、短横线、下划线；沿用上游对象 ID 的稳定映射，排序和改标题时保持引用。资料可被多卡复用。evidence 写可核对的事实；保留出处名称或原文定位。资料不全时省略数字、日期、完成率，具体写出待核对处。示例数据不代表真实用户记录。
+照 [批量样例](assets/example.json) 准备 UTF-8 JSON。顶层 sources 保存原始材料的 id、title、kind、evidence；cards 一次接收多张卡。每张卡包含 id、kind、category、title、summary、items，按需提供 actions。每个 item 有独立 id、label、detail、source_ids。ID 使用小写 ASCII 字母起始及字母、数字、短横线、下划线；沿用上游对象 ID 的稳定映射，排序和改标题时保持引用。资料可被多卡复用。href 存放经授权的原文地址。description 可写一句有依据的读者说明，evidence 保存证据或原文上下文；二者相同只显示一次。没有说明或证据时只显示已有字段。资料不全时省略数字、日期、完成率，具体写出待核对处。示例数据不代表真实用户记录。
 
 | 用户要判断什么 | kind 与排布 |
 | --- | --- |
@@ -30,12 +30,12 @@ python .agents/skills/tebb-card-design/scripts/render.py .agents/skills/tebb-car
 
 ## 卡面与验收
 
-同一张浅色玻璃面承载类别、结论标题、一句摘要、内容结构和可用动作。当前路线节点用强调色，资料块显示可辨识的标题和类别。次要反馈放在右上省略号菜单，依次为调整卡片、不感兴趣、信息有误、内容重复。保留“调整卡片”的补充说明。只在有相应业务语义时提供底部动作。
+同一张浅色玻璃面承载类别、结论标题、一句摘要、内容结构和可用动作。当前路线节点用强调色，资料行用类型图标和小字标示类别，标题加粗，证据说明另起一行；原文入口使用右侧箭头和可见的键盘焦点。次要反馈放在右上省略号菜单，依次为调整卡片、不感兴趣、信息有误、内容重复。保留“调整卡片”的补充说明。只在有相应业务语义时提供底部动作。
 
 逐张打开默认和菜单 PNG，核对标题、当前节点、资料归属、菜单是否遮挡或裁边，再缩窄 HTML 检查长文本。生产端的按钮、焦点及菜单行为对照仓库的 docs/UI_DEVELOPMENT.md 和 docs/UI_CONTRACT.md；需要配置业务弹窗时使用同目录的 tebb-dialog-design 技能。
 ## 节点和归档资料
 
 路线的每个阶段都可以点击。Tab 聚焦当前阶段，左右方向键切换，Home/End 到首尾。链接片段记录正在查看的阶段，刷新保留选择；从无片段地址打开时使用输入中的 current。切换只浏览详情，空阶段显示“此阶段暂无资料”。浏览资料不会调整路线、替换已选资料或提交反馈，替换须由用户明确指定后才修改输入。
 
-资料的可选 href 是稳定的原文位置。对本地文件使用相对输入 JSON 的 archive/ 路径，支持 Markdown、文本、PDF 和常用静态图片。保留输入与归档的目录关系；移动输出到另一台机器时重新生成。兼容独立复测输入的 “archive/文件.md § 段落说明” 定位格式。HTTP(S) 链接仅在用户授权后通过可重复的 `--allow-host 主机名` 放行。本地归档须存在，越界路径及未授权目标会使该批次校验失败。只有证据说明的资料可以展开阅读，渲染器不会猜测原文地址。
+资料的可选 href 是稳定的原文位置。对本地文件使用相对输入 JSON 的 archive/ 路径，支持 Markdown、文本、PDF 和常用静态图片。保留输入与归档的目录关系；移动输出到另一台机器时重新生成。兼容独立复测输入的 “archive/文件.md § 段落说明” 定位格式。HTTP(S) 链接仅在用户授权后通过可重复的 `--allow-host 主机名` 放行。本地归档须存在，越界路径及未授权目标会使该批次校验失败。有地址的资料整行可点击，Tab 聚焦后按 Enter 打开原文。有证据但没有地址的资料直接显示正文，省略跳转箭头。技术资料正文里的目录、命令和 § 原样保留。
 生成后可用同一 Python 环境执行 `python .agents/skills/tebb-card-design/scripts/check_routes.py 输入.json 输出目录 --channel msedge`，核对每个节点的键盘选择、刷新、详情、空材料及重复打开的来源地址。生成时授权的主机名也传给检查脚本。

@@ -1,9 +1,10 @@
 """Check a rendered batch against its route manifest in Chromium."""
 import argparse
 import json
+import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
-from render import source_target
+from render import source_fields, source_target
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('input', type=Path)
@@ -38,14 +39,15 @@ with sync_playwright() as pw:
             for key in set(item['source_ids']):
                 source = panel.locator(f'[data-source-id="{key}"]')
                 target = source_target(sources[key], args.input.resolve().parent, args.output.resolve(), set(args.allow_host))
-                for _ in range(2):
-                    source.locator('summary').click()
-                    expect(source).to_contain_text(sources[key]['evidence'])
-                    if target:
-                        expect(source.get_by_role('link')).to_have_attribute('href', target)
-                    else:
-                        expect(source.get_by_role('link')).to_have_count(0)
-                    source.locator('summary').click()
+                _, description, _ = source_fields(sources[key])
+                if description:
+                    expect(source).to_contain_text(description)
+                if target:
+                    expect(source).to_have_attribute('href', target)
+                    source.focus()
+                    expect(source).to_be_focused()
+                else:
+                    expect(source).not_to_have_attribute('href', re.compile('.+'))
         count = len(card['items'])
         tabs.nth(min(1, count-1)).click()
         for key, index in [('End', count-1), ('Home', 0), ('ArrowRight', 1 % count), ('ArrowLeft', 0)]:
