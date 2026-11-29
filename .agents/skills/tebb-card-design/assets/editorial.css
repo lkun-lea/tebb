@@ -1,0 +1,56 @@
+.editorial {--accent:#0085aa; --edge:#ace4ee; color:#303235;font:18px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;background:linear-gradient(#d4e1f2,#e8ebf2 47%,#f8e1ca);padding:20px 28px 28px 16px;min-height:100vh}
+.editorial.version-brief {--accent:#00bba9;padding:4px 7px 4px 32px;background:linear-gradient(#d6e2f2,#e7ebf3 47%,#f4e3d3)}
+.editorial article {width:100%;border-radius:36px;border:1px solid #ffffffb8;background:#ffffff99;padding:22px 24px 24px;box-sizing:border-box}
+.editorial h1 {font:700 25px/34px "Segoe UI","Microsoft YaHei",sans-serif;color:#303133;margin:15px 0 17px;letter-spacing:-.6px}
+.ed-category {color:var(--accent);font-weight:700;height:26px;display:flex;align-items:center;gap:8px}
+.ed-category svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9}
+.editorial .menu {top:20px;right:27px;color:#555}
+.ed-tags,.ed-dates {display:flex;align-items:center;gap:8px 9px;flex-wrap:wrap}
+.ed-tags span,.ed-dates span {background:#0000000b;border-radius:100px;padding:5px 15px;font-weight:650;color:#55575a;line-height:27px}
+.ed-dates span {border:1px solid var(--edge);background:transparent;color:#006381;font-size:17px}
+.editorial small {font-size:15px;color:#919398}
+.ed-metrics {display:grid;grid-template-columns:1fr 1fr;margin:21px 0 18px}
+.ed-metrics>div+div {border-left:1px solid #0001;padding-left:17px}
+.ed-metrics strong {display:block;font-size:28px;line-height:36px}
+.ed-metrics>div+div strong {font-size:21px;color:#007899}
+.ed-streak header,.ends {display:flex;justify-content:space-between}
+.ed-streak header {font-size:18px;color:#949597}
+.ed-streak header b+b {color:#007c9e}
+.segments {display:flex;gap:9px;margin:8px 0 4px}
+.segments i {height:36px;flex:1;border-radius:6px;background:#d8dfe3}
+.segments .filled {background:#47c9e1}
+.ed-paragraph {font-size:20px;line-height:30px;font-weight:400;color:#666;letter-spacing:-.35px}
+.study-brief .ed-paragraph {margin:19px 0 18px}
+.ed-caption {color:#929292;font-size:18px;margin-top:10px}
+.editorial footer {margin-top:25px;gap:15px;flex-wrap:wrap}
+.editorial footer button {background:#0000000c;border-radius:18px;color:#4a5a72;padding:12px 23px;font-size:22px;line-height:30px;font-weight:700;cursor:pointer}
+.editorial footer button:first-child {background:#00a6f4;color:white}
+.editorial output:not(:empty){display:block;margin-top:10px;font-size:14px}
+.version-brief h1 {margin-bottom:9px}
+.ed-timeline {display:flex;margin:22px 0 21px}
+.ed-timeline>div {flex:1;position:relative;text-align:center}
+.ed-timeline i {display:block;width:12px;height:12px;margin:0 auto 8px;position:relative;z-index:1;border-radius:50%;background:var(--accent)}
+.ed-timeline i.pending {background:#9de0df}
+.ed-timeline>div:not(:last-child):before {content:"";position:absolute;height:1px;background:#73dedb;left:50%;width:100%;top:5px}
+.ed-timeline b {color:#4c4d50}
+.ed-contrast {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ed-contrast>div {border-radius:18px;background:#00000008;padding:13px 18px}
+.ed-contrast>div+div {background:#00bbaa13}
+.ed-contrast small {font-weight:700;letter-spacing:.8px}
+.ed-contrast>div+div small {color:#007f77}
+.ed-contrast b {display:block;margin-top:5px}
+.ed-contrast p {margin:2px 0;color:#888;font-size:17px}
+.version-brief .ed-tags {margin:18px 0}
+.version-brief .ed-tags small {font-weight:650}
+.version-brief .ed-caption {color:#858585}
+@media(max-width:620px){.editorial,.editorial.version-brief{padding:8px}.editorial article{padding:18px}.ed-contrast{grid-template-columns:1fr}.ed-timeline{flex-wrap:wrap}.ed-timeline>div{min-width:60px}.editorial h1{font-size:22px}}
+.study-brief {position:relative}
+.study-brief:before {content:"";position:absolute;top:-14px;left:32px;right:44px;height:16px;background:#ffffffa0;border-radius:0 0 30px 30px;pointer-events:none}
+.editorial h1 {font-size:24px}
+.study-brief h1 {margin-bottom:20px}
+.ed-tags span {font-size:17px;letter-spacing:-.2px}
+.ed-paragraph {font-size:19px}
+.ed-dates span {font-size:16px}
+.study-brief .ed-paragraph {margin-bottom:20px}
+.editorial footer button {font-size:21px}
+.version-brief footer {margin-top:26px}

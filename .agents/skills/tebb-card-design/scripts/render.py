@@ -99,8 +99,19 @@ def sources(ids, library):
     return '<div class="sources">' + ''.join(tiles) + '</div>' if tiles else ''
 
 
+def feedback_menu():
+    menu = '<details class="menu"><summary aria-label="卡片菜单">⋯</summary><div>'
+    for icon, label in [('✎', '调整卡片'), ('−', '不感兴趣'), ('ⓘ', '信息有误'), ('⇄', '内容重复')]:
+        menu += f'<button disabled><span aria-hidden="true">{icon}</span>　{label}' + ('<small>告诉 tebb 你希望怎么改</small>' if label == '调整卡片' else '') + '</button>'
+    menu += '</div></details>'
+    return menu
+
+
 def render(card, library):
     kind = card['kind']
+    if kind in ('study-brief', 'version-brief'):
+        from editorial import editorial
+        return editorial(card, feedback_menu())
     if kind not in ('route', 'events', 'compare', 'status'):
         raise ValueError(f'Unknown layout: {kind}')
     rows = indexed(card['items'])
@@ -127,10 +138,7 @@ def render(card, library):
             tiles = tiles or '<p class="empty">此阶段暂无资料。</p>'
         body.append(f'<section{panel}><b>{text(row["label"])}</b><p>{text(row["detail"])}</p>'
                     + tiles + '</section>')
-    menu = '<details class="menu"><summary aria-label="卡片菜单">⋯</summary><div>'
-    for icon, label in [('✎', '调整卡片'), ('−', '不感兴趣'), ('ⓘ', '信息有误'), ('⇄', '内容重复')]:
-        menu += f'<button disabled><span aria-hidden="true">{icon}</span>　{label}' + ('<small>告诉 tebb 你希望怎么改</small>' if label == '调整卡片' else '') + '</button>'
-    menu += '</div></details>'
+    menu = feedback_menu()
     actions = ''.join(f'<button disabled>{text(label)}</button>' for label in card.get('actions', []))
     return (f'<article>{menu}<b class="tag">{text(card["category"])}</b><h1>{text(card["title"])}</h1>'
             f'<p>{text(card["summary"])}</p><div class="{kind}">{"".join(body)}</div>'
@@ -155,9 +163,10 @@ def main():
     if not cards:
         parser.error('Empty batch')
     css = (ASSETS / 'cards.css').read_text('utf-8-sig')
+    css += (ASSETS / 'editorial.css').read_text('utf-8-sig')
     pages = {}
     for key, card in cards.items():
-        for row in card['items']:
+        for row in card.get('items', []):
             ids = row['source_ids']
             if not isinstance(ids, list) or any(i not in library for i in ids):
                 raise ValueError(f'{key}: invalid source_ids')
@@ -173,10 +182,13 @@ def main():
             browser = pw.chromium.launch(channel=args.channel)
             tab = browser.new_page(viewport={'width': 804, 'height': 920})
             for key in pages:
+                size = {'study-brief':(1064,693),'version-brief':(1059,574)}.get(cards[key]['kind'],(804,920))
+                tab.set_viewport_size(dict(zip(('width','height'),size)))
                 tab.goto((args.output / (key + '.html')).resolve().as_uri())
-                tab.locator('article').screenshot(path=args.output / (key + '.png'))
+                surface = tab.locator('.editorial' if cards[key]['kind'] in ('study-brief','version-brief') else 'article')
+                surface.screenshot(path=args.output / (key + '.png'))
                 tab.locator('.menu summary').click()
-                tab.locator('article').screenshot(path=args.output / (key + '.menu.png'))
+                surface.screenshot(path=args.output / (key + '.menu.png'))
                 tab.locator('.menu summary').click()
                 for stage in tab.get_by_role('tab').all():
                     stage.click()

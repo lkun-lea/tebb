@@ -31,3 +31,4 @@ if (tabs.length) {
   addEventListener('hashchange', restore);
   restore();
 }
+document.querySelectorAll('.editorial footer button').forEach(button => button.addEventListener('click', () => {button.closest('article').querySelector('output').textContent = '预览动作 · ' + button.textContent;}));

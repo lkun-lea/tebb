@@ -39,3 +39,8 @@ python .agents/skills/tebb-card-design/scripts/render.py .agents/skills/tebb-car
 
 资料的可选 href 是稳定的原文位置。对本地文件使用相对输入 JSON 的 archive/ 路径，支持 Markdown、文本、PDF 和常用静态图片。保留输入与归档的目录关系；移动输出到另一台机器时重新生成。兼容独立复测输入的 “archive/文件.md § 段落说明” 定位格式。HTTP(S) 链接仅在用户授权后通过可重复的 `--allow-host 主机名` 放行。本地归档须存在，越界路径及未授权目标会使该批次校验失败。有地址的资料整行可点击，Tab 聚焦后按 Enter 打开原文。有证据但没有地址的资料直接显示正文，省略跳转箭头。技术资料正文里的目录、命令和 § 原样保留。
 生成后可用同一 Python 环境执行 `python .agents/skills/tebb-card-design/scripts/check_routes.py 输入.json 输出目录 --channel msedge`，核对每个节点的键盘选择、刷新、详情、空材料及重复打开的来源地址。生成时授权的主机名也传给检查脚本。
+## 重点简报与版本回顾
+
+有一项明确结论并需结合多个事实判断时，使用 study-brief 或 version-brief。两种卡沿用反馈菜单和双动作区，正文按 blocks 的顺序组合。tags 放主题或待处理事项，metrics 并列指标，streak 逐段显示已记录的天数，dates 放日期胶囊；timeline 排时间点，contrast 对照前后口径，paragraph 和 caption 分别承载解释和次要上下文。各块可删减、重排。缺数据时省略对应块；把未知天数当作未打卡也会误导。逐步阅读资料且需键盘切换节点时继续使用 route。
+
+[公开结构样例](assets/editorial-example.json) 使用虚构内容和 tebb。将该文件作为同一个 render.py 的输入，加 --png 可连背景导出。HTML 中保留真实文本、列表项和原生菜单；主按钮仅在本地回显预览动作。审稿用的私人文案与参考图存于仓库外。
