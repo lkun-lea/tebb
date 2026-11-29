@@ -24,3 +24,8 @@
 .feedback-row p{margin:2px 0 0;color:#58636b;font-size:16px}
 .semantic :focus-visible{outline:3px solid var(--action-fill);outline-offset:2px}
 @media(max-width:520px){.feedback-row{gap:7px}.feedback-row b{font-size:17px}.feedback-badge{font-size:14px}}
+.semantic .tag{color:var(--category-ink)}
+.semantic .status-entry{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px}
+.status-entry>div:first-child{overflow-wrap:anywhere}
+.status-entry>div>b{font-size:18px}
+.status-entry .sources{margin-top:4px}

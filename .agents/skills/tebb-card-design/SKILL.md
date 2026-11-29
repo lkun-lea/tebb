@@ -65,3 +65,5 @@ python .agents/skills/tebb-card-design/scripts/render.py .agents/skills/tebb-car
 重点简报可显式指定 `palette: "semantic"`。类别与当前项用青绿，主操作用蓝，待确认或需补充用琥珀，确有结果的正反馈用绿，其余信息保持中性。按事实挑选角色，同状态可连续出现。用简短状态词配合符号（如“! 待补充”“✓ 已通过”），让去色后仍能区分。类别颜色不表示学习完成。浅色预览的正文及按钮文字与实际底色至少 4.5:1，键盘焦点始终可见。
 
 [面试反馈输入](assets/interview-example.json) 可直接交给同一 render.py。study-brief、version-brief 的 tags 支持字符串或带 role、label 的标签；feedback 块每行提供 title、detail 和 status。角色为 neutral、current、pending、positive。已有字符串标签和未指定配色的简报继续沿用原样式。独立交互预览可内嵌 [同一份色板](assets/semantic.css)，在 semantic 容器内按真实状态设置 data-tone。
+
+通用 status 卡可只给有依据的 item 加 status 对象，使用同一组 role、label；资料仍按 source_ids 归入原条目。未标注的条目保留普通排版。参见[出发前清单](assets/status-example.json)。

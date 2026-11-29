@@ -107,6 +107,11 @@ def feedback_menu():
     return menu
 
 
+def semantic_status(card):
+    return card['kind'] == 'status' and (card.get('palette') == 'semantic' or
+                                         any('status' in row for row in card['items']))
+
+
 def render(card, library):
     kind = card['kind']
     if kind in ('study-brief', 'version-brief'):
@@ -136,11 +141,17 @@ def render(card, library):
             panel = f' role="tabpanel" aria-labelledby="tab-{key}" id="stage-{key}" tabindex="0"'
             panel += '' if key == current else ' hidden'
             tiles = tiles or '<p class="empty">此阶段暂无资料。</p>'
+        if kind == 'status' and 'status' in row:
+            from editorial import badge
+            body.append('<section class="status-entry"><div><b>'+text(row['label'])+'</b><p>'
+                        +text(row['detail'])+'</p></div>'+badge(row['status'])+tiles+'</section>')
+            continue
         body.append(f'<section{panel}><b>{text(row["label"])}</b><p>{text(row["detail"])}</p>'
                     + tiles + '</section>')
     menu = feedback_menu()
     actions = ''.join(f'<button disabled>{text(label)}</button>' for label in card.get('actions', []))
-    return (f'<article>{menu}<b class="tag">{text(card["category"])}</b><h1>{text(card["title"])}</h1>'
+    article = '<article class="semantic">' if semantic_status(card) else '<article>'
+    return (f'{article}{menu}<b class="tag">{text(card["category"])}</b><h1>{text(card["title"])}</h1>'
             f'<p>{text(card["summary"])}</p><div class="{kind}">{"".join(body)}</div>'
             f'<footer>{actions}</footer></article>')
 
@@ -177,7 +188,7 @@ def main():
         else:
             content = render(card, library)
             sheet = css
-            if card.get('palette') == 'semantic':
+            if card.get('palette') == 'semantic' or semantic_status(card):
                 sheet += (ASSETS / 'semantic.css').read_text('utf-8')
         pages[key] = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
                       '<meta name="viewport" content="width=device-width,initial-scale=1">'
