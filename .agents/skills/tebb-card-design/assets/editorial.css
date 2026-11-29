@@ -54,3 +54,6 @@
 .study-brief .ed-paragraph {margin-bottom:20px}
 .editorial footer button {font-size:21px}
 .version-brief footer {margin-top:26px}
+.study-brief .ed-tags span {padding-inline:16px}
+.editorial footer button {padding-inline:26px}
+.editorial footer button:first-child {padding-inline:24px}
