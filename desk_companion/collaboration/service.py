@@ -1252,6 +1252,9 @@ class Collaboration:
                         source_evidence=run.get("source_evidence",[]),evidence=run.get("evidence",[]),handoffs=run.get('handoffs',[]))
                     from desk_companion.knowledge.personal_note_tools import available as personal_notes_allowed
                     request['personal_notes_allowed'] = personal_notes_allowed(state, run)
+                    if request['personal_notes_allowed']:
+                        from desk_companion.collaboration.referenced_query import for_note
+                        request['referenced_queries'] = for_note(state, run, manager)
                     if run['kind'] == 'route' or run.get('card_revision_target'):
                         from desk_companion.planning.agent_cards import routing_context
                         request['card_context'] = routing_context(state, run)

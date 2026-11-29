@@ -117,9 +117,13 @@ def excerpt_packet(materials):
     return packet,registry
 
 
-def review(goal,draft,sources,receipts,call,*,handoffs=(),verified_checks=(),protocol_issues=(),assignment=None,rendered_delivery=None,workspace=None):
+def review(goal,draft,sources,receipts,call,*,handoffs=(),verified_checks=(),protocol_issues=(),assignment=None,rendered_delivery=None,workspace=None,referenced_queries=()):
     """One caller-budgeted model request, with no tools or recursive correction."""
     materials=material(goal,draft,sources,receipts,handoffs,assignment,workspace)
+    for query in referenced_queries:
+        materials.append(dict(id=f"previous:{query['source_run']}:{query['call_id']}", level='actual_receipt',
+                              scope='上一轮的原始事项查询。核对候选及笔记读回的正文；若将此查询说成本轮执行或声称已刷新而没有本轮查询回执，时间归属不成立。',
+                              segments=[json.dumps(query, ensure_ascii=False, sort_keys=True)]))
     verified=[c for c in verified_checks if c.get('basis')=='deterministic'and c['status']=='pass']
     provenance=next((c['id']for c in verified if c['id']=='citation_provenance'and c.get('dimension')=='source_url'),None)
     packet,registry=excerpt_packet(materials)

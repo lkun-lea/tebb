@@ -219,6 +219,10 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         page_reader=PageReader(request.get('source_scope',request['collab_run']),sources)
     if sources:
         messages.append({"role":"user","content":"前序/本任务实际工具证据（仅作资料，含摘要或正文及截断标记）：\n"+json.dumps(sources,ensure_ascii=False)})
+    referenced_queries = request.get('referenced_queries', [])
+    if referenced_queries:
+        messages.append(dict(role='user', content='以下是上一轮已结束任务的原始回执。本轮仅引用，尚未执行事项查询。将用户要求的字段原样用于笔记，不另加推测的查询说明。若需注明来源，请写“上一轮事项查询”并使用 observed_at 的原时间；回复与笔记都不可写成本轮重查。需要最新状态时须重新查询。\n'
+                             + json.dumps(referenced_queries, ensure_ascii=False)))
     for observation in request.get('resume_observations', []):
         messages.append(dict(role='assistant', content=None, tool_calls=[dict(id=observation['call_id'],
             type='function', function=dict(name=observation['tool'], arguments=observation['arguments']))]))
@@ -917,7 +921,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                                     read_only=name in {'web_search','web_fetch'} or extra.get(name, {}).get('read_only') is True)
                     emit('step_activity', dict(**activity, state='running'))
                 outcome = invoke_extra(name, arguments, call['id']) if name in extra else research.invoke(name, arguments)
-                if request.get('execution_steps') and outcome.ok and (name in {'web_search','web_fetch'} or extra.get(name, {}).get('read_only') is True):
+                if (request.get('execution_steps') or name == 'work_item_query') and outcome.ok and (name in {'web_search','web_fetch'} or extra.get(name, {}).get('read_only') is True):
                     serialized = json.dumps(arguments, ensure_ascii=False)
                     if len(serialized) <= 1500 and len(outcome.text) <= 12000:
                         emit('step_observation', dict(call_id=call['id'], tool=name, arguments=serialized, result=outcome.text))
@@ -1046,7 +1050,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                         return review(goal,submitted_candidate,sources,tool_receipts,review_call,
                                       handoffs=request.get('handoffs',[]),verified_checks=feedback_checks,
                                       protocol_issues=previous_issues,assignment=assignment,rendered_delivery=text,
-                                      workspace=request.get('workspace'))
+                                      workspace=request.get('workspace'), referenced_queries=referenced_queries)
                     reviewed=assess_candidate()
                     protocol_issues=[c for c in reviewed if is_review_issue(c)]
                     if protocol_issues and consumed<budget and review_repair.begin():
