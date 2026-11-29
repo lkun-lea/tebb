@@ -64,11 +64,11 @@ small {
   margin:23px 0;
   text-align:center;
   gap:0}
-.track span {
+.track button {
   position:relative;
   padding-top:18px;
   font-weight:600}
-.track span:before {
+.track button:before {
   content:"";
   position:absolute;
   top:5px;
@@ -76,11 +76,11 @@ small {
   right:0;
   height:1px;
   background:#9ccad3}
-.track span:first-child:before {
+.track button:first-child:before {
   left:50%}
-.track span:last-child:before {
+.track button:last-child:before {
   right:50%}
-.track span:after {
+.track button:after {
   content:"";
   position:absolute;
   top:0;
@@ -152,9 +152,12 @@ summary:focus-visible {
   padding:20px}
 .compare {
   grid-auto-flow:row}
-.track span {
+.track button {
   font-size:12px}
 h1 {
   font-size:23px}
 }
 
+
+.track button { background:transparent; cursor:pointer; }
+.track button:focus-visible {outline:2px solid #0076b6;}

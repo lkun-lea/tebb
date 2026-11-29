@@ -1,6 +1,8 @@
 """Render a batch of tebb preview cards. HTML needs only the standard library."""
 import argparse
 import json
+import os
+from urllib.parse import quote, urlsplit
 import re
 from html import escape
 from pathlib import Path
@@ -30,12 +32,40 @@ def indexed(rows):
     return result
 
 
+def source_target(source, input_dir, output_dir, hosts):
+    target = source.get('href')
+    if target is None:
+        # Earlier manifests used an explicit archive locator before the section sign.
+        locator = source['evidence'].split(' § ', 1)[0]
+        if not locator.startswith('archive/') or ' § ' not in source['evidence']:
+            return None
+        target = locator
+    if not isinstance(target, str) or not target or any(ord(c) < 32 for c in target) or '\\' in target:
+        raise ValueError('Invalid source target')
+    url = urlsplit(target)
+    if url.scheme in ('http', 'https') and url.hostname in hosts and not url.username and not url.password:
+        return target
+    if url.scheme or url.netloc or url.query or url.fragment or not target.startswith('archive/'):
+        raise ValueError(f'Unauthorized source: {source["id"]}')
+    file = (input_dir / target).resolve(strict=True)
+    archive = input_dir / 'archive'
+    if (not file.is_relative_to(archive) or not file.is_file()
+            or file.suffix.lower() not in {'.md', '.txt', '.pdf', '.png', '.jpg', '.jpeg'}):
+        raise ValueError(f'Invalid archive file: {source["id"]}')
+    try:
+        return quote(Path(os.path.relpath(file, output_dir)).as_posix())
+    except ValueError:  # Windows volumes can differ.
+        return file.as_uri()
+
+
 def sources(ids, library):
     tiles = []
     for key in dict.fromkeys(ids):
         source = library[key]
-        tiles.append(f'<details class="source"><summary>▤　{text(source["title"])}'
-                     f'<small>{text(source["kind"])}</small></summary><p>{text(source["evidence"])}</p></details>')
+        href = source.get('_target')
+        link = f'<a href="{text(href)}" target="_blank" rel="noopener noreferrer">打开原资料</a>' if href else ''
+        tiles.append(f'<details class="source" data-source-id="{key}"><summary>▤　{text(source["title"])}'
+                     f'<small>{text(source["kind"])}</small></summary><p>{text(source["evidence"])}</p>{link}</details>')
     return '<div class="sources">' + ''.join(tiles) + '</div>' if tiles else ''
 
 
@@ -51,13 +81,22 @@ def render(card, library):
         current = card['current']
         if current not in rows:
             raise ValueError('Unknown current stage')
-        body.append('<div class="track">' + ''.join(
-            f'<span class="{"current" if key == current else ""}">{text(row["label"])}</span>'
-            for key, row in rows.items()) + '</div>')
-        rows = {current: rows[current]}
-    for row in rows.values():
-        body.append(f'<section><b>{text(row["label"])}</b><p>{text(row["detail"])}</p>'
-                    + sources(row['source_ids'], library) + '</section>')
+        tabs = []
+        for key, row in rows.items():
+            active = key == current
+            tabs.append(f'<button role="tab" id="tab-{key}" aria-controls="stage-{key}" '
+                        f'aria-selected="{str(active).lower()}" tabindex="{0 if active else -1}" '
+                        f'class="{"current" if active else ""}">{text(row["label"])}</button>')
+        body.append('<div class="track" role="tablist" aria-label="路线阶段">' + ''.join(tabs) + '</div>')
+    for key, row in rows.items():
+        panel = ''
+        tiles = sources(row['source_ids'], library)
+        if kind == 'route':
+            panel = f' role="tabpanel" aria-labelledby="tab-{key}" id="stage-{key}" tabindex="0"'
+            panel += '' if key == current else ' hidden'
+            tiles = tiles or '<p class="empty">此阶段暂无资料。</p>'
+        body.append(f'<section{panel}><b>{text(row["label"])}</b><p>{text(row["detail"])}</p>'
+                    + tiles + '</section>')
     menu = '<details class="menu"><summary aria-label="卡片菜单">⋯</summary><div>'
     for icon, label in [('✎', '调整卡片'), ('−', '不感兴趣'), ('ⓘ', '信息有误'), ('⇄', '内容重复')]:
         menu += f'<button disabled><span aria-hidden="true">{icon}</span>　{label}' + ('<small>告诉 tebb 你希望怎么改</small>' if label == '调整卡片' else '') + '</button>'
@@ -74,9 +113,14 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--png', action='store_true')
     parser.add_argument('--channel', help='Installed Playwright channel, e.g. msedge')
+    parser.add_argument('--allow-host', action='append', default=[], help='Authorized HTTP(S) source hostname')
     args = parser.parse_args()
     data = json.loads(args.input.read_text('utf-8-sig'))
     library = indexed(data['sources'])
+    for source in library.values():
+        source['_target'] = source_target(source, args.input.resolve().parent, args.output.resolve(),
+                                          {host.lower() for host in args.allow_host})
+    script = (ASSETS / 'route.js').read_text('utf-8')
     cards = indexed(data['cards'])
     if not cards:
         parser.error('Empty batch')
@@ -89,7 +133,7 @@ def main():
                 raise ValueError(f'{key}: invalid source_ids')
         pages[key] = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
                       '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                      f'<title>{text(card["title"])}</title><style>{css}</style>{render(card, library)}</html>')
+                      f'<title>{text(card["title"])}</title><style>{css}</style>{render(card, library)}<script>{script}</script></html>')
     args.output.mkdir(parents=True, exist_ok=True)
     for key, page in pages.items():
         (args.output / (key + '.html')).write_text(page, encoding='utf-8')
