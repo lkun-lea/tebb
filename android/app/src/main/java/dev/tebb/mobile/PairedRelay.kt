@@ -20,7 +20,9 @@ internal fun relayCipher(mode: Int, access: String, device: String, nonce: ByteA
 }
 
 /** 配对和账号校验完成后，只有两端能解密对应方向的短时快照。 */
-internal class PairedRelay(private val invite: JSONObject) {
+internal class PairedRelay(private val invite: JSONObject,
+    private val transport: ((String, JSONObject?) -> JSONObject)? = null
+) {
     private val owner = invite.getString("owner")
     private val device = invite.getString("id")
     /** 检查密文内的设备和时间。读不到新快照时由界面显示上次已核对时间。 */
@@ -54,7 +56,7 @@ internal class PairedRelay(private val invite: JSONObject) {
     /** 新增操作仅在桌面授权后手动提交。重试复用草稿编号并核对同一份回执。 */
     fun create(action: String, id: String, body: JSONObject): JSONObject {
         require(action in setOf("calendar.create", "note.create", "agent.request", "calendar.update", "calendar.list",
-            "note.list", "knowledge.list", "automation.list"))
+            "note.list", "knowledge.list", "automation.list", "learning.study"))
         val state = snapshot()
         val grants = state.optJSONArray("grants") ?: error("请先在电脑配对设置中授权")
         check((0 until grants.length()).any { grants.optString(it) == (if (action.startsWith("calendar.")) "calendar.create" else action) }) { "请先在电脑配对设置中授权" }
@@ -80,6 +82,7 @@ internal class PairedRelay(private val invite: JSONObject) {
     }
 
     private fun request(path: String, body: JSONObject? = null): JSONObject {
+        transport?.let { return it(path, body) }
         val connection = CloudChatClient.connect(path, owner)
         try {
             if (body != null) {

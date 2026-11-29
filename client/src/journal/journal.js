@@ -1,7 +1,8 @@
 /* Windows 与 Android 的今日手记阅读器。宿主负责身份、来源校验和提交回执。 */
 class TodayJournal {
-  constructor(root, action, mode = 'desktop') {
+  constructor(root, action, mode = 'desktop', learningSlot = null) {
     this.root = root;
+    this.learningSlot = learningSlot;
     this.action = action;
     this.mode = mode;
     this.drafts = new Map();
@@ -9,18 +10,22 @@ class TodayJournal {
   }
   update(data) {
     const hour = new Date().getHours();
-    const light = hour >= 6 && hour < 18 ? "sun" : "moon";
+    const light = this.mode === 'desktop'
+      ? (this.root.ownerDocument.documentElement.classList.contains('dark') ? 'moon' : 'sun')
+      : (hour >= 6 && hour < 18 ? 'sun' : 'moon');
     const fingerprint = light + JSON.stringify(data);
     if (fingerprint === this.fingerprint) return;
     this.fingerprint = fingerprint;
     this.data = data;
     const root = this.root;
-    const editing = root.contains(document.activeElement) && ['TEXTAREA','INPUT'].includes(document.activeElement.tagName);
+    const editing = !this.learningSlot?.contains(document.activeElement) && root.contains(document.activeElement) && ['TEXTAREA','INPUT'].includes(document.activeElement.tagName);
     const editingField = editing && document.activeElement.dataset.question;
     const selection = editing && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
     const previousKey = this.activeKey;
     if(this.mode==='desktop')root.querySelector('.jr-feedback-panel:popover-open')?.hidePopover();
-    root.replaceChildren();
+    // Keep the React-owned learning slot connected while rebuilding journal rows.
+    if (!this.page) root.replaceChildren();
+    let beforeLearning = true;
     root.className = 'journal';
     root.dataset.light = light;
     if (this.mode === 'mobile') root.dataset.reduceMotion = String(Boolean(data.reduceMotion));
@@ -28,7 +33,11 @@ class TodayJournal {
       const node = document.createElement(tag);
       node.className = style;
       if (text !== undefined) node.textContent = text;
-      parent.append(node);
+      if (beforeLearning && this.learningSlot && parent === this.content) {
+        parent.insertBefore(node, this.learningSlot);
+      } else {
+        parent.append(node);
+      }
       return node;
     };
     const button = globalThis.createJournalButton;
@@ -42,13 +51,18 @@ class TodayJournal {
     root.dataset.solo = String(Boolean(data.solo));
     const keys = new Set(data.questions.map(row => JSON.stringify([row.conversation,row.run,row.version])));
     for (const key of this.drafts.keys()) if (!keys.has(key)) this.drafts.delete(key);
-    const main = make(root,'div','jr-page');
-    const top = make(main,'nav','jr-nav');
+    const main = this.page ||= make(root,'div','jr-page');
+    const top = this.nav ||= make(main,'nav','jr-nav');
+    top.replaceChildren();
     if(this.mode==='mobile') button(top,'返回主聊',()=>this.action({type:'chat'}));
     if(this.mode==='desktop') button(top,data.solo?'双栏':'独立阅读',()=>this.action({type:'layout'}));
     if(data.profiles) button(top,'个人资料',()=>this.action({type:'profiles'}));
     if(data.settings) button(top,'偏好',()=>this.action({type:'settings'})).classList.add('jr-prefs');
-    const content = make(main,'div','jr-content');
+    const content = this.content ||= make(main,'div','jr-content');
+    for (const child of [...content.children]) {
+      if (child !== this.learningSlot) child.remove();
+    }
+    if (this.learningSlot && this.learningSlot.parentNode !== content) content.append(this.learningSlot);
     const head = make(content,'header','jr-head');
     make(head,'small','jr-date',new Date(data.day+'T12:00:00').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'}));
     make(head,'h1','',state==='quiet'?'今天，慢一点。':(data.greeting || '你好')+(data.name?'，'+data.name:'。'));
@@ -214,9 +228,12 @@ class TodayJournal {
         if(editing && previousKey===key){note.focus({preventScroll:true});note.setSelectionRange(...selection)}
       }
       for(const other of data.questions.slice(1)){
-        button(content,other.prompt,()=>this.action({type:'select',run:other.run,version:other.version}));
+        const pending = button(content,other.prompt,()=>this.action({type:'select',run:other.run,version:other.version}));
+        if (this.learningSlot) content.insertBefore(pending,this.learningSlot);
       }
-    } else if(record) {
+    }
+    beforeLearning = false;
+    if(!q && record) {
       const a=card(receivedToday?'任务回执':'上次的事',receivedToday?'Windows 收到了你的答复':record.title);
       make(a,'strong','jr-answer',record.answer + (record.truncated ? '…' : ''));
       make(a,'p','jr-context',record.day+'  '+stamp(record.accepted)+' · 原任务已接收');

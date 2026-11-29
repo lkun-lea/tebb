@@ -69,6 +69,40 @@ class MemoryDeskTests(unittest.TestCase):
         agent_debug.update(call,state='succeeded')
         return item,call,preview
 
+    def test_learning_evidence_is_scoped_and_current_in_the_next_model_request(self):
+        plan = self.collab.learning_action(dict(type='create', conversation=self.cid,
+                operation_id='new-plan', template='ai-infra'))['plans'][0]
+        action = dict(conversation=self.cid, plan=plan['id'], node='cpu', question='cpu-first')
+        self.collab.learning_action(dict(action, type='answer', operation_id='answer-one',
+                                         version=1, choice=0))
+
+        def selected():
+            return [i for i in desk.catalog(self.collab,self.cid)['selection']['selected']
+                    if i['source'].get('kind')=='learning_attempt']
+
+        row, = selected()
+        self.assertEqual(row['source']['source_ids'], ['mit-video','mit-slides'])
+        self.assertEqual(row['scope'],'user')
+        self.assertEqual(row['source']['conversation'],self.cid)
+        self.assertIn('作答通过',row['text'])
+        self.collab.learning_action(dict(action,type='correct', operation_id='correct-one',
+                                         version=2,attempt='answer-one',correction='还需复习分支依赖',passed=False))
+        prompt=desk.preview(self.collab,self.sent())['request']['messages'][0]['content']
+        self.assertIn('作答通过',prompt)
+        self.assertIn('用户更正（待巩固）',prompt)
+        self.assertIn('还需复习分支依赖',prompt)
+        state=desk.read_state(self.collab)
+        sibling=dict(self.scope,conversation='other')
+        state['conversations'].append(dict(id='other'))
+        self.assertTrue(any(i['id'].startswith('learning:') for i in
+                            memory.select_for_chat(state,sibling,None)['selected']))
+        mobile=dict(self.sent(),request_id='mobile-qa-'+uuid.uuid4().hex)
+        self.assertNotIn('还需复习分支依赖',desk.preview(self.collab,mobile)['request']['messages'][0]['content'])
+        self.collab.learning_action(dict(action,type='remove',operation_id='remove-one',
+                                         version=3,attempt='answer-one'))
+        self.assertFalse(selected())
+        self.assertNotIn('还需复习分支依赖',desk.preview(self.collab,self.sent())['request']['messages'][0]['content'])
+
     def test_scopes_share_one_store_and_exclude_unrelated_owners(self):
         self.save('全局')
         for kind in ('project','partner','conversation'):

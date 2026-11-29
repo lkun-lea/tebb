@@ -1,3 +1,5 @@
+import {createPortal} from 'react-dom';
+import {LearningChallenge} from './learning-challenge';
 import {CardPreferenceDialog} from './card-preference-dialog';
 import {notifyReceipt} from "./toast";
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
@@ -14,7 +16,7 @@ import './today-pane.css';
 import type { ChoiceAnswer } from './clarification-state';
 type JournalAction = {reason?:string;type:string; answers?:Record<string,ChoiceAnswer>; run?:string; version?:string; conversation?:string; text?:string};
 type JournalView = {update:(data:unknown)=>void};
-declare global { interface Window { TodayJournal:new(root:HTMLElement,action:(a:JournalAction)=>void)=>JournalView } }
+declare global { interface Window { TodayJournal:new(root:HTMLElement,action:(a:JournalAction)=>void,mode?:string,learningSlot?:HTMLElement)=>JournalView } }
 
 type Source = {title:string; conversation:string; source:string; time?:number};
 type Board = {
@@ -65,6 +67,7 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
   const [selected,setSelected]=useState('');
   const container=useRef<HTMLDivElement>(null);
   const viewer=useRef<JournalView>();
+  const [learningSlot,setLearningSlot]=useState<HTMLElement|null>(null);
   const handle=useRef<(a:JournalAction)=>void>(()=>{});
   handle.current=async a=>{
     if(a.type==='edit-card-preference' && a.run && info){setPref({source:a.run,initial:board?.priority_words||'',trigger:a.text||''});return;}
@@ -92,9 +95,19 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
     }catch(e){setActionError(String(e));}finally{setBusy(false);}
   };
   useLayoutEffect(()=>{
-    if(container.current)viewer.current=new window.TodayJournal(container.current,a=>handle.current(a));
-    return ()=>{viewer.current=undefined};
-  },[info]);
+    let observer:MutationObserver|undefined;
+    if(container.current){
+      const root=container.current;
+      const html=root.ownerDocument.documentElement;
+      observer=new MutationObserver(()=>{root.dataset.light=html.classList.contains('dark')?'moon':'sun';});
+      observer.observe(html,{attributes:true,attributeFilter:['class']});
+      const slot=root.ownerDocument.createElement('div');
+      slot.className='jr-card jr-learning-slot';
+      viewer.current=new window.TodayJournal(container.current,a=>handle.current(a),'desktop',slot);
+      setLearningSlot(slot);
+    }
+    return ()=>{observer?.disconnect();viewer.current=undefined};
+  },[info?.token]);
   useLayoutEffect(()=>{
     if(!board)return;
     const questions=[...board.questions].sort((a,b)=>Number(b.run===selected)-Number(a.run===selected));
@@ -105,6 +118,7 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
   },[board,solo,busy,selected,info,actionError,error]);
   return <section className="journal-host">
     {!board&&<UiFeedback state={info?'loading':'unconfirmed'} title={error || (info?'正在读取今日手记…':'等待本地助手连接')}/>}
+    {info && learningSlot && board && createPortal(<LearningChallenge key={info.token} info={info}/>,learningSlot)}
     <div ref={container} hidden={!board}/>
     {pref&&info&&<CardPreferenceDialog initial={pref.initial} close={()=>{
       setPref(null);

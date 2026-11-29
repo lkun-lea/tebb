@@ -62,6 +62,11 @@ internal fun WorkspaceTheme(content: @Composable () -> Unit) {
             kotlinx.coroutines.delay(30_000)
         }
     }
+    WorkspaceThemeFor(night, content)
+}
+
+@Composable
+internal fun WorkspaceThemeFor(night: Boolean, content: @Composable () -> Unit) {
     val palette = if (night) darkColors(primary = Color(0xFF95D5FF), surface = Color(0xFF303954),
         background = Color(0xFF040519), onSurface = Color(0xFFEDF5FF))
     else lightColors(primary = Color(0xFF12678A), onPrimary = Color.White, background = Color(0xFFFAFBF9),
@@ -114,7 +119,7 @@ private fun WorkspaceHeader(page: String, secondary: Boolean, parent: () -> Unit
 @Composable
 internal fun MobileWorkspace(page: String, choose: (String) -> Unit, state: ChatUiState, owner: String, paired: Boolean, back: () -> Unit,
                             reply: (QuestionKey, String) -> Unit, select: (QuestionKey) -> Unit,
-                            connect: () -> Unit) {
+                            learningEntry: @Composable () -> Unit = { SharedLearningEntry(owner) }, connect: () -> Unit) {
     var eventToEdit by rememberSaveable { mutableStateOf("") }
     var action by rememberSaveable { mutableStateOf("") }
     val secondary = page in listOf("日程", "笔记", "知识库", "自动化")
@@ -132,7 +137,10 @@ internal fun MobileWorkspace(page: String, choose: (String) -> Unit, state: Chat
                 WorkspaceEntry(action, owner, state.historySnapshot, returnLabel = "返回$page", eventJson = eventToEdit) { action = ""; eventToEdit = "" }
             } else Column(Modifier.fillMaxSize().background(paper)) {
 
-                if (page == "今日") JournalScreen(state, paired, back, reply)
+                if (page == "今日") {
+                    if (paired) learningEntry()
+                    JournalScreen(state, paired, back, reply)
+                }
                 else Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     WorkspaceHeader(page, secondary) { choose("更多") }

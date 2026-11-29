@@ -474,6 +474,7 @@ class Collaboration:
         # Business items and calendar receipts have their own authenticated services.
         for key in ("work_items", "schedule_links", "schedule_operations", "schedule_days", "schedule_weeks", "schedule_reads", "schedule_read_version", "local_calendar_events", "local_calendar_operations", "calendar_sync_batches"):
             result.pop(key, None)
+        result.pop('learning', None)
         result.pop('today_board', None)
         # Internal snapshots/keys/worker requests never cross the browser boundary.
         for run in result["runs"]:
@@ -489,7 +490,7 @@ class Collaboration:
             if not run.get('parent'):
                 run['chain'] = chain_view(run, result['runs'])
             run['text_version'] = [run.get('attempt', 0), run.get('cursor', 0)]
-            for key in ("interrupted_attempts", "input", "agent_config", "members", "context", "cursor", "task", "attempt", "parent_draft", "source_evidence", "selection", "compress_ids", "public_answer", "handoffs", "memory_snapshot"):
+            for key in ("interrupted_attempts", "input", "agent_config", "members", "context", "cursor", "task", "attempt", "parent_draft", "source_evidence", "selection", "compress_ids", "public_answer", "handoffs", "memory_snapshot", "learning_plan_ids"):
                 run.pop(key, None)
         catalog = public_catalog()
         result["models"] = [{"id": item["id"], "model": item["model"]} for item in catalog["items"]]
@@ -534,7 +535,7 @@ class Collaboration:
         state["messages"].append(row)
         return row
 
-    def _run(self, state, conversation, agent_id, text, kind="task", parent=None, dependency=None, context=None, model_id="", dry_run=False):
+    def _run(self, state, conversation, agent_id, text, kind="task", parent=None, dependency=None, context=None, model_id="", dry_run=False, learning_plan_ids=None):
 
         from desk_companion.models.model_catalog import require_active, require_item
         agent = copy.deepcopy(next(a for a in state["agents"] if a["id"] == agent_id))
@@ -555,13 +556,18 @@ class Collaboration:
         run["workspace"] = load(conversation.get('project_id',''))
         from desk_companion.collaboration.execution_context import configuration_revision
         run['configuration_revision']=configuration_revision(model)
-        from desk_companion.memory.memory_selection import select
-        run['memory_snapshot'] = select(dict(project=conversation.get('project_id',''),partner=agent_id,conversation=conversation['id']),partner=agent)
+        from desk_companion.memory.memory_selection import select_for_chat
+        owner = next((r for r in state['runs'] if parent and r['id'] == parent), None)
+        if owner is not None:
+            learning_plan_ids = owner.get('learning_plan_ids')
+        if learning_plan_ids is not None:
+            run['learning_plan_ids'] = learning_plan_ids
+        scope = dict(project=conversation.get('project_id',''), partner=agent_id, conversation=conversation['id'])
+        run['memory_snapshot'] = select_for_chat(state, scope, agent, learning_plan_ids=learning_plan_ids)
         if dry_run:
             state['runs'].append(run)
             self._message(state,conversation['id'],agent_id,'',run['id'])
             return run
-        owner=next((r for r in state['runs']if r['id']==parent),None)
         from desk_companion.observability.agent_debug import metadata
         run['usage_channel']=(owner or{}).get('usage_channel')or metadata().get('usage_channel')
         run['budget_id']=owner.get('budget_id')if owner else None
@@ -895,7 +901,8 @@ class Collaboration:
                 mode = 'message'
             reserved = sum((2 if r["kind"] in {"plan", "route"} else 1) for r in state["runs"] if r["state"] in ACTIVE)
             if reserved + (2 if mode != "message" else 1) > 12: raise ValueError("已有较多待处理工作，请先完成或停止部分任务")
-            run = self._run(state, conversation, target, text, 'chat' if mode=='message' else 'route', context=history, model_id=action.get("model_id", ""), dry_run=dry_run)
+            run = self._run(state, conversation, target, text, 'chat' if mode=='message' else 'route', context=history, model_id=action.get("model_id", ""), dry_run=dry_run,
+                            learning_plan_ids=[] if str(action.get("request_id", "")).startswith("mobile-") else None)
             if action.get('development_task'):
                 ws = run['workspace']
                 capable = [a['id'] for a in state['agents'] if a['id'] in conversation['members']
@@ -1381,6 +1388,29 @@ class Collaboration:
                 children=by_parent.get(plan['id'],[])
                 if children:
                     plan['delivery_state']='running' if any(c['state'] in ACTIVE for c in children) else 'succeeded' if all(c['state']=='succeeded' for c in children) else 'failed'
+
+    def learning_workspace(self, conversation=None):
+        from desk_companion.planning.learning import migrate, workspace
+        snapshot = read_snapshot(self.path)
+        if snapshot.get('learning') and snapshot['learning'].get('schema') != 2:
+            with self.lock, transaction(self.path) as (state, _):
+                migrate(state)
+                return workspace(state)
+        return workspace(snapshot)
+
+    def learning_action(self, payload):
+        from desk_companion.planning.learning import apply
+        with self.lock, transaction(self.path) as (state, _):
+            return apply(state, payload)
+
+    def mobile_learning_workspace(self, allowed_plan_ids):
+        from desk_companion.planning.learning import mobile_workspace
+        return mobile_workspace(read_snapshot(self.path), allowed_plan_ids)
+
+    def mobile_learning_action(self, payload, allowed_plan_ids):
+        from desk_companion.planning.learning import mobile_apply
+        with self.lock, transaction(self.path) as (state, _):
+            return mobile_apply(state, payload, allowed_plan_ids)
 
     def today_board(self, preferences=None, *, feedback=None, scheduled=False, now=None):
         from desk_companion.planning.today import due_slots, project_board

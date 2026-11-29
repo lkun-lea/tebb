@@ -12,6 +12,7 @@ import org.json.JSONObject
 
 /** 在隔离安装的手机验收包中，用实际 Compose 页面核对来源、项目关联和纠正。 */
 class PersonalAgentAcceptance : Instrumentation() {
+    private var learning = false
     private var live = false
 
     private var capturePages = false
@@ -27,6 +28,7 @@ class PersonalAgentAcceptance : Instrumentation() {
     }
 
     override fun onCreate(arguments: Bundle?) {
+        learning = arguments?.getString("learning") == "true"
         capturePages = arguments?.getString("capturePages") == "true"
         super.onCreate(arguments)
         live = arguments?.getString("live") == "true"
@@ -41,7 +43,7 @@ class PersonalAgentAcceptance : Instrumentation() {
     }
 
     private fun waitFor(value: String): AccessibilityNodeInfo {
-        val deadline = SystemClock.elapsedRealtime() + 8000
+        val deadline = SystemClock.elapsedRealtime() + if (learning) 60000 else 8000
         do {
             findText(uiAutomation.rootInActiveWindow, value)?.let { return it }
             SystemClock.sleep(100)
@@ -65,6 +67,58 @@ class PersonalAgentAcceptance : Instrumentation() {
             val intent = Intent().setClassName(targetContext, "dev.tebb.mobile.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val screen = startActivitySync(intent) as MainActivity
             activity = screen
+            if (learning) {
+                val file = java.io.File(targetContext.cacheDir, "learning-qa.json")
+                val fixture = JSONObject(file.readText())
+                val relay = PairedRelay(fixture) { path, body ->
+                    java.net.Socket("127.0.0.1",fixture.getInt("port")).use { socket ->
+                        socket.soTimeout = 10000
+                        val request = JSONObject().put("key",fixture.getString("access")).put("path",path)
+                        if (body != null) request.put("body",body)
+                        socket.getOutputStream().write((request.toString()+"\n").toByteArray())
+                        JSONObject(socket.getInputStream().bufferedReader().readLine())
+                    }
+                }
+                fun send(body: JSONObject,id: String) = relay.create("learning.study",id,JSONObject(body.toString())).getJSONObject("learning")
+                val sample=send(JSONObject().put("type","list"),java.util.UUID.randomUUID().toString())
+                val plan=sample.getJSONArray("plans").getJSONObject(0)
+                val choice=plan.getJSONArray("nodes").getJSONObject(0).getJSONObject("question").getJSONArray("choices").getString(0)
+                val dark=androidx.compose.runtime.mutableStateOf(false)
+                runOnMainSync {
+                    screen.setContent {
+                        WorkspaceThemeFor(dark.value) {
+                            androidx.compose.runtime.key("paired-workspace") {
+                                val page=androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("事项") }
+                                MobileWorkspace(page.value,{ page.value=it },ChatUiState(ComposerState()),"qa",true,{},{_,_->},{},
+                                    learningEntry={ PairedLearningButton("qa",fixture.getString("id")) { id,body ->
+                                    val result=send(body,id)
+                                    if(body.optString("type")=="answer") check(send(body,id).getJSONArray("plans").getJSONObject(0).getJSONArray("attempts").length()==1)
+                                    JSONObject().put("learning",result)
+                                } },connect={})
+                            }
+                        }
+                    }
+                }
+                tap("今日")
+                waitFor("学习挑战　›")
+                tap("学习挑战　›")
+                tap(choice)
+                waitFor("查看提交记录（1）")
+                SystemClock.sleep(1000)
+                capturePage("learning-light")
+                runOnMainSync { dark.value=true }
+                waitForIdleSync()
+                SystemClock.sleep(1300)
+                capturePage("learning-dark")
+                tap("关闭")
+                waitFor("学习挑战　›")
+                waitFor("今天还没有新的待答任务。")
+                SystemClock.sleep(1200)
+                capturePage("learning-today")
+                report.putString("stream", "PASS 学习节点、题目和原生选项提交")
+                finish(Activity.RESULT_OK, report)
+                return
+            }
             val now = System.currentTimeMillis()/1000
             fun plan(id: String, title: String, project: String, time: Long) =
                 JSONObject().put("id", id).put("title", title).put("project", project).put("total", 1)
@@ -176,7 +230,7 @@ class PersonalAgentAcceptance : Instrumentation() {
                 screen.setContent {
                     val page = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("今日") }
                     WorkspaceTheme { MobileWorkspace(page.value, { page.value = it }, ChatUiState(ComposerState()), owner,
-                        true, {}, { _, _ -> }, {}, {}) }
+                        true, {}, { _, _ -> }, {}, connect={}) }
                 }
             }
             tap("更多")
@@ -219,4 +273,3 @@ class PersonalAgentAcceptance : Instrumentation() {
         }
     }
 }
-

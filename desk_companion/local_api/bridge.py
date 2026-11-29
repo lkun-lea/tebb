@@ -7,8 +7,8 @@ from desk_companion.local_api import workbench_queries
 
 
 class Bridge:
-    def mobile_pairing(self, action='status', request_id='', address=''):
-        return self._host.mobile_pairing.desktop(action, request_id, address)
+    def mobile_pairing(self, action='status', request_id='', address='', plan_id=''):
+        return self._host.mobile_pairing.desktop(action, request_id, address, plan_id) if plan_id else self._host.mobile_pairing.desktop(action, request_id, address)
 
     def account_session(self, operation_id=''):
         return self._host.accounts.status(operation_id)
@@ -87,6 +87,12 @@ class Bridge:
     def save_pet_preferences(self, skin: str, size=None) -> dict:
         from desk_companion.desktop.pet_preferences import save
         return save(skin, size)
+
+    def learning_workspace(self, conversation=None):
+        return self._host.collaboration.learning_workspace(conversation)
+
+    def learning_action(self, payload):
+        return self._host.collaboration.learning_action(payload)
 
     def today_board(self, preferences=None, feedback=None) -> dict:
         return self._host.collaboration.today_board(preferences, feedback=feedback)

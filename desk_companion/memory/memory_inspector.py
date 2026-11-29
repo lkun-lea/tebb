@@ -36,11 +36,13 @@ def chat_scope(state, conversation, agent_id=''):
 def catalog(collaboration, conversation, agent_id=''):
     state=read_state(collaboration)
     chat, agent, scope=chat_scope(state,conversation,agent_id)
-    return dict(ok=True, selection=memory_selection.select(scope,partner=agent),scope=scope,
+    return dict(ok=True, selection=memory_selection.select_for_chat(state,scope,agent),scope=scope,
                 agents=[dict(id=a['id'],name=a['name']) for a in state['agents'] if a['id'] in chat['members']])
 
 
 def edit(collaboration, conversation, action):
+    if str(action.get('id','')).startswith('learning:'):
+        raise ValueError('请在对应学习卡的作答记录中纠正或移除这条依据。')
     if str(action.get('id','')).startswith('personalization:'):
         raise ValueError('同步个人资料请在设置的“个人资料”中管理，修改不会改写历史快照。')
     state=read_state(collaboration)

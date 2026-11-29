@@ -31,3 +31,39 @@ Android 原生仪器测试 `PersonalAgentAcceptance` 另用合成快照核对看
 
 
 本地工作区事务由协作服务管理。普通看板访问读取 SQLite 快照，设置保存和到期简报生成在写事务中重新读取状态并核对版本或时段。上面的 test_today_board 也会用第二个连接占用写锁，验证已生成简报仍然可读。
+
+## 学习挑战与记忆依据（#374）
+
+Windows「今日」在当前账号空间展示一张学习卡。点「学习详情」可切换计划、看路线、提交记录和学习记忆；空空间可从「建立学习计划」使用四阶段 AI-Infra 模板或编写自己的节点、固定资料、题目和复习题。换会话或外观主题保留学习进度。旧计划的来源会话只用于追溯。日期使用 Windows 的本地日期。
+
+作答和复习由学习服务独立判定。每条记录保存节点、题目、选项、日期、结果、反馈和资料 ID。「学习记忆」允许纠正结果或移除单条记录。新开启的桌面对话按节点选取最近一次有效记录，最多 12 条，可在记忆检查台核查对应来源。纠正及移除影响后续记忆选择；已发送的历史请求保留当时的快照。没有作答记录的计划不产生学习记忆。
+
+配对手机需由 Windows 授予学习权限并明确分享具体计划，随后从手机「今日」进入学习挑战。学习计划的分享和聊天的分享分别管理。手机可看固定资料、作答、复习、改天学。服务端根据设备权限过滤每次读取、写入和重放回执；手机学习提交不会恢复暂停的协作任务。
+
+### 隔离验收
+
+桌面认证 RPC `learning_workspace()` 读取本空间的计划，`learning_action({payload})` 负责创建、作答、暂缓、纠正和移除。写请求带稳定的 operation_id；修改计划还需匹配 plan 与 version。SQLite 在同一事务内保存数据和操作回执。旧的会话分桶在迁移后保留计划、作答标识和重试依据。
+
+在临时账号空间运行以下用例可以核对迁移、重复/并发、计划分享、记忆选择及纠正后的模型请求组装。
+
+```powershell
+uv run --locked python -m unittest tests.test_learning tests.test_learning_pairing tests.test_memory_inspector tests.test_today_board
+pnpm --dir client exec node --test tests/learning-challenge.test.cjs tests/memory-inspector.test.cjs
+```
+
+MuMu 的隔离学习包可使用 `scripts/check_learning_mumu.py --output <截图目录>` 检查原生交互、本地加密中转与实际桌面存储。验收只使用测试包、临时库和回环端点。
+
+### MuMu 学习关卡隔离验收
+
+在仓库根目录、配置 Android SDK/JDK 及单一测试设备后，通过以下 PowerShell 命令生成并安装独立的 `dev.tebb.mobile.learning374` 调试包和仪器包。验收脚本使用随机配对凭据、本机密文转发和临时 SQLite 空间，不需要登录日常账户。
+
+```powershell
+.\android\gradlew.bat -p android -I (Resolve-Path scripts/learning-qa.init.gradle).Path :app:assembleDebug :app:assembleDebugAndroidTest
+if ($LASTEXITCODE -ne 0) { throw "隔离包构建失败" }
+$apkOutput = "android/app/build/outputs/apk"
+if ((Get-Content "$apkOutput/debug/output-metadata.json" -Raw | ConvertFrom-Json).applicationId -ne "dev.tebb.mobile.learning374" -or
+    (Get-Content "$apkOutput/androidTest/debug/output-metadata.json" -Raw | ConvertFrom-Json).applicationId -ne "dev.tebb.mobile.learning374.test") { throw "请核对隔离 applicationId" }
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+uv run --locked python scripts/check_learning_mumu.py --output output/learning-mumu
+```

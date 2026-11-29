@@ -64,11 +64,30 @@ def workspace_rows(action):
     return rows
 
 
-def apply_request(service, device, request, now, *, calendar=None, grants=(), shared=()):
+def apply_request(service, device, request, now, *, calendar=None, grants=(), shared=(), shared_plans=()):
     UUID(request['id'])
     if not now - 30 < request['time'] <= now + 5:
         raise ValueError('请求已过期')
     action = request.get('action')
+    if action == 'learning.study':
+        if action not in grants:
+            raise PermissionError('电脑尚未授权手机学习')
+        op = request.get('type')
+        common = {'action', 'id', 'time', 'type'}
+        if op == 'list' and set(request) == common:
+            result = service.mobile_learning_workspace(shared_plans)
+        else:
+            fields = {'plan', 'version', 'node'}
+            if op == 'answer':
+                fields.update(('question', 'choice'))
+            if op not in ('answer', 'defer') or set(request) != common | fields:
+                raise ValueError('学习操作参数无效')
+            if request['plan'] not in shared_plans:
+                raise PermissionError('该学习计划未授权')
+            result = service.mobile_learning_action(dict(type=op,
+                operation_id=f'mobile-{device}-{UUID(request["id"]).hex}',
+                **{key: request[key] for key in fields}), shared_plans)
+        return dict(accepted=True, learning={k: result[k] for k in ('day', 'plans')})
     if action in ('note.list', 'knowledge.list', 'automation.list'):
         if action not in grants:
             raise PermissionError('请先在 Windows 配对设置中允许手机查看此页内容')
@@ -167,7 +186,8 @@ def exchange(pair, headers):
                 if not ack or ack.get('id') != request.get('id'):
                     try:
                         result = apply_request(service, device, request, time.time(), calendar=pair.calendar,
-                                               grants=latest.get('write_grants', []), shared=latest.get('shared_chats', []))
+                                               grants=latest.get('write_grants', []), shared=latest.get('shared_chats', []),
+                                               shared_plans=latest.get('shared_learning_plans', []))
                     except PermissionError as exc:
                         result = dict(error=str(exc))
                     except ValueError as exc:
@@ -180,6 +200,10 @@ def exchange(pair, headers):
                     tmp.write_text(json.dumps(latest), encoding='utf-8')
                     os.replace(tmp, pair.record)
             workspace = service.mobile_workspace(latest.get('shared_chats', []))
+            if ack and 'learning' in ack and (
+                    'learning.study' not in latest.get('write_grants', []) or
+                    any(p['id'] not in latest.get('shared_learning_plans', []) for p in ack['learning']['plans'])):
+                ack = dict(id=ack['id'], error='学习共享授权已撤销')
             payload = dict(time=int(time.time()), device=device, ack=ack, grants=latest.get('write_grants', []), **workspace)
             if 'model.share' in latest.get('write_grants', []):
                 from desk_companion.models.model_catalog import load_catalog

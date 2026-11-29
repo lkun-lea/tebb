@@ -1,0 +1,8 @@
+allprojects {
+    plugins.withId("com.android.application") {
+        androidComponents.finalizeDsl { dsl ->
+            dsl.buildTypes.debug.applicationIdSuffix = ".learning374"
+            dsl.packaging.jniLibs.keepDebugSymbols.add("**/*.so")
+        }
+    }
+}

@@ -125,7 +125,7 @@ class MobilePairing:
         if self.state in ('waiting', 'pending') and (time.monotonic() >= self.deadline or not self.active()):
             self.state = 'expired'
 
-    def desktop(self, action='status', request_id='', address=''):
+    def desktop(self, action='status', request_id='', address='', plan_id=''):
         with self.lock:
             self._expire()
             if action == 'pending':
@@ -152,19 +152,36 @@ class MobilePairing:
                 self.state = 'rejected' if action == 'reject' else 'approved'
             elif action in ('allow_calendar', 'revoke_calendar', 'allow_notes', 'revoke_notes', 'allow_agent', 'revoke_agent', 'allow_model', 'revoke_model',
                             'allow_readnotes', 'revoke_readnotes', 'allow_sources', 'revoke_sources',
-                            'allow_plans', 'revoke_plans'):
+                            'allow_plans', 'revoke_plans', 'allow_learning', 'revoke_learning'):
                 self._key()
                 record = json.loads(self.record.read_text(encoding='utf-8'))
                 if record.get('id') != request_id or record.get('account') != self.account or not record.get('relay_key'):
                     raise ValueError('请检查当前配对设备及加密中转授权')
                 grants = set(record.get('write_grants', []))
                 scope = {'notes': 'note.create', 'calendar': 'calendar.create', 'agent': 'agent.request', 'model': 'model.share',
-                         'readnotes': 'note.list', 'sources': 'knowledge.list', 'plans': 'automation.list'}[action.split('_')[1]]
+                         'readnotes': 'note.list', 'sources': 'knowledge.list', 'plans': 'automation.list', 'learning': 'learning.study'}[action.split('_')[1]]
                 if action.startswith('allow_'):
                     grants.add(scope)
                 else:
                     grants.discard(scope)
                 record['write_grants'] = sorted(grants)
+                record.pop('relay_ack', None)
+                tmp = self.record.with_suffix('.tmp')
+                tmp.write_text(json.dumps(record), encoding='utf-8')
+                os.replace(tmp, self.record)
+            elif action in ('allow_learning_plan', 'revoke_learning_plan'):
+                self._key()
+                record = json.loads(self.record.read_text(encoding='utf-8'))
+                if record.get('id') != request_id or record.get('account') != self.account or not record.get('relay_key'):
+                    raise ValueError('配对设备已变化')
+                plans = set(record.get('shared_learning_plans', []))
+                if action == 'allow_learning_plan':
+                    if plan_id not in {p['id'] for p in self.collaboration().learning_workspace()['plans']}:
+                        raise ValueError('学习计划已变化')
+                    plans.add(plan_id)
+                else:
+                    plans.discard(plan_id)
+                record['shared_learning_plans'] = sorted(plans)
                 record.pop('relay_ack', None)
                 tmp = self.record.with_suffix('.tmp')
                 tmp.write_text(json.dumps(record), encoding='utf-8')
@@ -202,6 +219,9 @@ class MobilePairing:
                 view['paired_id'] = record['id']
                 view['relay'] = bool(record.get('relay_key'))
                 view['write_grants'] = record.get('write_grants', [])
+                if 'learning.study' in view['write_grants']:
+                    view['learning_plans'] = [dict(id=p['id'], title=p['title']) for p in self.collaboration().learning_workspace()['plans']]
+                    view['shared_learning_plans'] = record.get('shared_learning_plans', [])
                 view['shared_chats'] = record.get('shared_chats', [])
                 view['legacy'] = record.get('protocol') != 2
             if self.state == 'waiting':

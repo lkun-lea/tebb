@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 import {WorkspaceDialog} from './workspace-dialog';
 import {rpc, type BackendInfo} from './api';
 
-type Pairing = {state:string;account_ready?:boolean;legacy?:boolean; addresses:string[]; paired?:string; paired_id?:string; relay?:boolean; write_grants?:string[]; qr?:string; name?:string; code?:string; id?:string};
+type Pairing = {state:string;account_ready?:boolean;legacy?:boolean; addresses:string[]; paired?:string; paired_id?:string; relay?:boolean; write_grants?:string[];shared_learning_plans?:string[];learning_plans?:{id:string;title:string}[]; qr?:string; name?:string; code?:string; id?:string};
 
 export function MobilePairingPane({info}:{info:BackendInfo|null}) {
   const [view,setView]=useState<Pairing|null>(null);
@@ -23,10 +23,10 @@ export function MobilePairingPane({info}:{info:BackendInfo|null}) {
     void refresh();
     return ()=>{active=false;clearTimeout(timer);};
   },[info]);
-  async function change(action:string){
+  async function change(action:string,plan_id?:string){
     if(!info||busy)return;
     setBusy(true);setError('');
-    try {setView(await rpc<Pairing>(info,'mobile_pairing',{action,address,request_id:(action.startsWith('allow_')||action.startsWith('revoke_')?view?.paired_id:view?.id)||''}));}
+    try {setView(await rpc<Pairing>(info,'mobile_pairing',{action,address,plan_id,request_id:(action.startsWith('allow_')||action.startsWith('revoke_')?view?.paired_id:view?.id)||''}));}
     catch(e){setError(String(e));}finally{setBusy(false);}
   }
   return <section className="settings-card"><h3>Android 手机配对</h3>
@@ -34,9 +34,10 @@ export function MobilePairingPane({info}:{info:BackendInfo|null}) {
     {view?.paired ? <><p>{view.legacy?'旧版授权，请解除后重新配对':'已配对'} · {view.paired}</p>{view.relay&&<label><input type="checkbox" checked={view.write_grants?.includes('model.share')||false} disabled={busy} onChange={e=>void change(e.target.checked?'allow_model':'revoke_model')}/>允许手机保存当前 HTTPS 模型地址和 API Key，直接调用该模型</label>}{view.relay&&<label><input type="checkbox" checked={view.write_grants?.includes('calendar.create')||false} disabled={busy} onChange={e=>void change(e.target.checked?'allow_calendar':'revoke_calendar')}/>允许手机新增及修改由它创建的本机日程</label>}{view.relay&&<label><input type="checkbox" checked={view.write_grants?.includes('note.create')||false} disabled={busy} onChange={e=>void change(e.target.checked?'allow_notes':'revoke_notes')}/>允许手机新增笔记</label>}{view.relay && [
       ['readnotes','note.list','允许手机查看最近保存的笔记标题与正文摘要'],
       ['sources','knowledge.list','允许手机查看已索引资料的标题与版本'],
+      ['learning','learning.study','允许手机查看、作答及延后下方勾选的学习计划'],
       ['plans','automation.list','允许手机查看自动化计划及最近执行状态'],
     ].map(([scope,grant,label])=><label key={grant}><input type="checkbox" checked={view.write_grants?.includes(grant)||false} disabled={busy}
-      onChange={e=>void change((e.target.checked?'allow_':'revoke_')+scope)}/>{label}</label>)}{view.relay&&<label><input type="checkbox" checked={view.write_grants?.includes('agent.request')||false} disabled={busy} onChange={e=>void change(e.target.checked?'allow_agent':'revoke_agent')}/>允许手机在已共享会话发起任务（沿用该伙伴的工具权限）</label>}<button className="desk-btn" disabled={busy} onClick={()=>void change('forget')}>解除配对</button></>
+      onChange={e=>void change((e.target.checked?'allow_':'revoke_')+scope)}/>{label}</label>)}{view.learning_plans?.map(plan=><label key={plan.id}><input type="checkbox" disabled={busy} checked={view.shared_learning_plans?.includes(plan.id)||false} onChange={e=>void change(e.target.checked?"allow_learning_plan":"revoke_learning_plan",plan.id)}/>共享学习计划 · {plan.title}</label>)}{view.relay&&<label><input type="checkbox" checked={view.write_grants?.includes('agent.request')||false} disabled={busy} onChange={e=>void change(e.target.checked?'allow_agent':'revoke_agent')}/>允许手机在已共享会话发起任务（沿用该伙伴的工具权限）</label>}<button className="desk-btn" disabled={busy} onClick={()=>void change('forget')}>解除配对</button></>
     : view?.state==='pending' ? <><p>{view.name} 正在申请配对。请核对手机上的校验码 <strong>{view.code}</strong>。</p>
       <button className="desk-btn" disabled={busy} onClick={()=>void change('approve')}>允许配对</button>
       <button className="desk-btn" disabled={busy} onClick={()=>void change('approve_relay')}>配对并通过 ECS 加密接续</button>
