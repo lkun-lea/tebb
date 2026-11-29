@@ -467,6 +467,26 @@ def record_progress(tool,arguments,result):
         try:result=json.loads(result)
         except (ValueError,TypeError):return
     if not isinstance(result,dict)or result.get('ok')is False or result.get('error'):return
+    if tool == 'work_item_query' and result.get('ok') is True:
+        # Missing operation receipts mean unknown. An ordinary empty list is
+        # a verified observation, and repeating it must not buy more calls.
+        rows = result.get('items')
+        if (not isinstance(rows, list) or type(result.get('truncated')) is not bool
+                or ((arguments.get('request_id') or 'receipt' in result) and not result.get('receipt'))):
+            return False
+        if not all(isinstance(row, dict) and isinstance(row.get('id'), str)
+                   and row['id'] and type(row.get('version')) is int for row in rows):
+            return False
+        snapshot = sorted((row['id'], row['version']) for row in rows)
+        return scope.progress('work_item_snapshot', tool, [snapshot, result['truncated']])
+    if tool in {'personal_note_write', 'personal_note_read'} and result.get('ok') is True:
+        if tool == 'personal_note_write' and result.get('readback_verified') is not True:
+            return False
+        fields = ('session_id', 'note_id', 'revision')
+        if (not all(isinstance(result.get(k), str) and result[k] for k in fields)
+                or len(result['revision']) != 64 or any(c not in '0123456789abcdef' for c in result['revision'])):
+            return False
+        return scope.progress('note_revision', result['session_id'] + '/' + result['note_id'], result['revision'])
     if tool in {'workspace_search','workspace_read_symbol'}:
         if not result.get('text') or not result.get('revision'):return False
         path=os.path.normcase(os.path.normpath(arguments['path'])).replace('\\','/')

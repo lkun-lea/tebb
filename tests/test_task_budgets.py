@@ -34,6 +34,35 @@ class RootBudgets(unittest.TestCase):
             with self.assertRaises(BudgetExceeded):self.ledger.reserve_call('child',10)
             self.assertEqual(self.ledger.read(self.root)['stop_reason']['code'],'budget_no_progress')
 
+    def test_query_and_verified_note_use_existing_work_budget(self):
+        from desk_companion.tasks.task_budgets import installed, record_progress
+        with patch('desk_companion.tasks.task_budgets.Ledger', return_value=self.ledger), installed('parent') as scope:
+            def model_turn():
+                ident, _ = self.ledger.reserve_call('parent', 10)
+                self.ledger.settle('parent', ident, dict(prompt_tokens=10, completion_tokens=1))
+
+            model_turn()
+            model_turn()
+            snapshot = dict(ok=True, items=[], truncated=False)
+            self.assertTrue(record_progress('work_item_query', {}, snapshot))
+            model_turn()
+            scope.tool(read_only=False, kind='personal_note_write')
+            doc = dict(ok=True, session_id='s', note_id='n', revision='a'*64)
+            self.assertFalse(record_progress('personal_note_write', {}, doc))
+            self.assertTrue(record_progress('personal_note_write', {}, dict(doc, readback_verified=True)))
+            self.assertFalse(record_progress('personal_note_read', {}, doc))
+            self.assertFalse(record_progress('work_item_query', {}, dict(snapshot, receipt=None)))
+            self.assertFalse(record_progress('work_item_query', {'request_id':'missing'}, snapshot))
+            for n in range(3):
+                model_turn()
+                self.assertFalse(record_progress('work_item_query', {'query':str(n)}, snapshot))
+            with self.assertRaises(BudgetExceeded):
+                scope.tool(read_only=False, kind='personal_note_write')
+            root = self.ledger.read(self.root)
+            self.assertEqual(len(root['progress']), 2)
+            self.assertEqual(root['tools'], 1)
+            self.assertEqual(root['extensions'], [])
+
     def test_time_reserve_hands_collection_off_before_root_delivery(self):
         from desk_companion.tasks.task_budgets import Scope
         with patch('desk_companion.tasks.task_budgets.Ledger',return_value=self.ledger):
