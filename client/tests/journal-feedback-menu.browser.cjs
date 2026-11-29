@@ -32,7 +32,7 @@ const {chromium} = require(process.env.UI_PLAYWRIGHT_CORE_PATH || 'playwright-co
       await trigger.click();await panel.waitFor();await page.mouse.click(2,2);
       await panel.waitFor({state:'hidden'});
     }
-    await trigger.click();await page.getByRole('button',{name:'调整卡片',exact:false}).click();
+    await trigger.click();await page.getByRole('button',{name:'调整卡片 告诉 tebb 你希望怎么改',exact:true}).click();
     await page.getByRole('textbox').fill('课程');
     await page.getByRole('button',{name:'保存偏好'}).click();
     assert.equal(await page.evaluate(()=>window.feedback.text),'课程');

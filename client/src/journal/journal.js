@@ -99,7 +99,7 @@ class TodayJournal {
             const line=document.createElementNS(svg.namespaceURI,'path');line.setAttribute('d',path);
             svg.append(line);row.append(svg);
             const text=make(row,'span','',name);
-            if(reason==='adjust')make(text,'small','','告诉 Kiwi 你希望怎么改');
+            if(reason==='adjust')make(text,'small','','告诉 tebb 你希望怎么改');
             row.onclick=reason==='adjust'?editor:()=>submit(reason);
           }
         };
