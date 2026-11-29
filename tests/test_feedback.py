@@ -14,6 +14,21 @@ class FeedbackTests(unittest.TestCase):
         body=next(r for r in rows if r['level']=='body')
         self.assertEqual(body['segments'],[current['text']])
 
+    def test_task_call_record_proves_only_the_scope_of_recorded_calls(self):
+        from desk_companion.collaboration.feedback_review import material, interpret
+        receipts = [dict(tool='personal_note_write', call_id='saved', result=dict(body='已发送到飞书')),
+                    dict(tool='personal_note_read', call_id='read', result=dict(note_id='n1'))]
+        rows = material('只更新本地笔记', '已保存', [], receipts)
+        record = next(row for row in rows if row['id'] == 'task_calls')
+        quote, = record['segments']
+        self.assertEqual(json.loads(quote), [dict(tool='personal_note_write', receipt='Rsaved'),
+                                             dict(tool='personal_note_read', receipt='Rread')])
+        item = dict(requirement='此次调用范围', dimension='task_acceptance', status='supported',
+                    reason='审阅的调用均为本地笔记操作', evidence=[dict(source_id='task_calls', quote=quote)])
+        self.assertEqual(interpret(dict(requirements=[item]), rows)[0]['status'], 'pass')
+        external = dict(item, requirement='飞书端已收到消息', dimension='claim_support')
+        self.assertEqual(interpret(dict(requirements=[external]), rows)[0]['status'], 'unknown')
+
     def test_complete_json_citations_are_data_even_without_an_inferred_format_contract(self):
         from desk_companion.collaboration.delivery_feedback import assess
         from desk_companion.infrastructure.json_document import json_answer
