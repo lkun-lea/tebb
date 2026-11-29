@@ -122,7 +122,7 @@ internal fun MobileWorkspace(page: String, choose: (String) -> Unit, state: Chat
                             learningEntry: @Composable () -> Unit = { SharedLearningEntry(owner) }, connect: () -> Unit) {
     var eventToEdit by rememberSaveable { mutableStateOf("") }
     var action by rememberSaveable { mutableStateOf("") }
-    val secondary = page in listOf("日程", "笔记", "知识库", "自动化")
+    val secondary = page in listOf("记忆", "日程", "笔记", "知识库", "自动化")
     BackHandler {
         when {
             action.isNotEmpty() -> action = ""
@@ -151,7 +151,7 @@ internal fun MobileWorkspace(page: String, choose: (String) -> Unit, state: Chat
                             Text(if (paired) "Windows 已配对" else "连接 Windows", style = MaterialTheme.typography.body2)
                         }
                     }
-                    if (paired && page in listOf("笔记", "知识库", "自动化")) {
+                    if (page == "记忆") key(owner) { MobileMemoryHome(owner) } else if (paired && page in listOf("笔记", "知识库", "自动化")) {
                         PairedWorkspaceRecords(page, owner) {
                             if (page == "笔记") Button({ action = "note.create" }) { Text("新增笔记") }
                             val prompt = when (page) {
@@ -172,7 +172,7 @@ internal fun MobileWorkspace(page: String, choose: (String) -> Unit, state: Chat
                     } else Box(Modifier.glassSurface(22.dp)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (page == "更多") {
-                                listOf("日程", "笔记", "知识库", "自动化").forEach { target ->
+                                listOf("记忆", "日程", "笔记", "知识库", "自动化").forEach { target ->
                                     Row(Modifier.fillMaxWidth().clickable { choose(target) }.padding(vertical = 12.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(target)

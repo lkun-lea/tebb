@@ -67,3 +67,19 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 uv run --locked python scripts/check_learning_mumu.py --output output/learning-mumu
 ```
+
+### 手机个人记忆
+
+Android 从「更多 → 记忆」进入「关于你」和「日记」。账号与访客分别使用本机空间。关于你沿用手机已有的近期项目、沟通习惯、生日及画像缓存，修改画像依据后清除旧摘要。生日和日记均留在本机。每篇日记独立保存日期、正文及标识，修改个人资料不会改动旧日记。电脑与手机的陪伴日记当前分别保存。
+
+连接独立测试设备后，可使用上方隔离构建步骤中的 APK 和仪器包，显式选中测试设备执行以下存储回归。仪器以随机测试身份核查旧字段回读、账户隔离、生日校验、重试去重、日期与正文持久化，结束后清理该测试身份。
+
+```powershell
+adb -s <测试设备> shell am instrument -w -e memoryHome true dev.tebb.mobile.learning374.test/dev.tebb.mobile.PersonalAgentAcceptance
+```
+
+新建的隔离安装还可在真实 MainActivity 上验证交互。以下命令会跳过登录，在该安装的访客空间写入两篇验收日记，并截取「关于你」与「日记」画面。仅用于专门创建的空测试安装。
+
+```powershell
+adb -s <测试设备> shell am instrument -w -e memoryUi true -e capturePages true dev.tebb.mobile.learning374.test/dev.tebb.mobile.PersonalAgentAcceptance
+```

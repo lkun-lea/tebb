@@ -15,6 +15,8 @@ class PersonalAgentAcceptance : Instrumentation() {
     private var learning = false
     private var live = false
 
+    private var memoryUi = false
+    private var memoryHome = false
     private var capturePages = false
     private fun capturePage(name: String) {
         if (!capturePages) return
@@ -28,6 +30,8 @@ class PersonalAgentAcceptance : Instrumentation() {
     }
 
     override fun onCreate(arguments: Bundle?) {
+        memoryUi = arguments?.getString("memoryUi") == "true"
+        memoryHome = arguments?.getString("memoryHome") == "true"
         learning = arguments?.getString("learning") == "true"
         capturePages = arguments?.getString("capturePages") == "true"
         super.onCreate(arguments)
@@ -64,9 +68,21 @@ class PersonalAgentAcceptance : Instrumentation() {
         val report = Bundle()
         var activity: Activity? = null
         try {
+            if (memoryHome) {
+                checkPhoneMemory(targetContext)
+                report.putString("stream", "PASS memory home storage")
+                finish(Activity.RESULT_OK, report)
+                return
+            }
             val intent = Intent().setClassName(targetContext, "dev.tebb.mobile.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val screen = startActivitySync(intent) as MainActivity
             activity = screen
+            if (memoryUi) {
+                checkMemoryNavigation(::capturePage)
+                report.putString("stream", "PASS memory home navigation")
+                finish(Activity.RESULT_OK, report)
+                return
+            }
             if (learning) {
                 val file = java.io.File(targetContext.cacheDir, "learning-qa.json")
                 val fixture = JSONObject(file.readText())
