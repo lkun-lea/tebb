@@ -88,6 +88,9 @@ class Bridge:
         from desk_companion.desktop.pet_preferences import save
         return save(skin, size)
 
+    def agent_cards_workspace(self):
+        return self._host.collaboration.agent_cards_workspace()
+
     def learning_workspace(self, conversation=None):
         return self._host.collaboration.learning_workspace(conversation)
 

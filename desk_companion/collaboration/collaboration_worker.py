@@ -151,7 +151,8 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             '当前用户请求是本轮目标，历史中的失败、未授权或来源缺失仅是当时状态，不得据此删减本轮范围。需要协作时保留全部目标和@成员要求，不在这里编造执行结果。'
             '任何目标、对象或期望结果不清楚（如仅test/测试/帮我处理一下）时调用request_clarification，说明具体缺项并暂停；禁止先读项目、搜索或委派。日程缺结束时间或时长也先追问，不默认一小时或同步飞书。需要执行时只申请一次start_background_task，instructions填写用户完整目标、材料、限制和验收条件，strategy默认direct：明确简单任务由自己直接完成，不能强行拆分。只有确有独立职责分工或明确@多位伙伴才选delegate；这里不执行业务工具。')
         prompt+='\n用户仅要求把刚才的讲解改成流程图、图解或其他表达形式时，复用已有上下文，优先direct直接构图，不自行扩大成多主题研究或为此联网/委派。缺少可比数值不妨碍构建不含数值的关系示意；只有用户明确要求核实/最新资料或确实缺少当前目标必需材料时才采集。'
-        prompt += "\n学习、旅行或家庭安排等多步骤日常委托先用本轮与授权上下文解决已知条件；提供了资料时将读取该材料列入开工步骤。仅当剩余分歧会改变交付且无合理默认时，用 request_clarification 只问最关键的一题；可逆假设明示后继续。已有计划按用户纠正修订。"
+        prompt += "\n用户自然语言委托建立学习路径、自测、比较选项或跟进行动时，可启动任务把值得持续使用的结果保留到今日，用户无需指定工具或点建卡。普通问候、一次性解释、纯只读核对和用户明确不要保存时直接按原目标处理。附近地点缺少出发地时先询问附近地标。"
+        prompt += "\n学习、旅行或家庭安排等多步骤日常委托先用本轮与授权上下文解决已知条件；提供原文时直接使用原文；用户允许联网时才安排读取外部链接。仅当剩余分歧会改变交付且无合理默认时，用 request_clarification 只问最关键的一题；可逆假设明示后继续。已有计划按用户纠正修订。"
     elif kind == "compress":
         prompt += '\n仅整理提供的会话为后续上下文，保留目标、决定、来源、未完成事项，输出Markdown摘要。'
     elif kind == "plan":
@@ -342,6 +343,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         extra['calendar_create']=create_spec(request['collab_path'])
         messages[0]['content']+='\n'+CREATE_GUIDANCE
         from desk_companion.collaboration.tebb_tools import specs as tebb_specs
+        messages[0]['content'] += '\n对适合持续使用的学习、自测、方案比较和行动跟进，主动用 agent_card_save 将实际成果交付到今日。可用资料不足先读取或说明缺口。修改已有卡先 agent_cards_list，再按原编号更新。不要把临时解释或明确只读查询持久化。已给原文并限定只用这些材料时，不要打开外部链接；引用用户提供的链接只标为用户资料。题目、答案与复习针对实际材料。保存成功后根据返回的标题、版本和内容简短告知用户可在哪里继续，避免在聊天重写整张卡或提前透露答案。用户的比较条件标为其提供的信息，区分建议与已核实的外部事实。'
         for spec in tebb_specs(request):extra[spec['function']['name']]=spec
     if kind=='task' and request.get('task_type')!='workspace_question' and (role.get('id')=='tebb' or (
             request.get('development_task') and (request.get('workspace')or{}).get('primary') and permissions & {'文件编辑','终端'})):
@@ -501,7 +503,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             try: wait['phase_timeout'] = min(120, max(1, int(arguments.get('timeout',90)))) + 20
             except (ValueError, TypeError): pass
         from desk_companion.automation.workflow_tools import TOOLS as WORKFLOW_TOOLS
-        if name in {'calendar_change','automation_save','automation_manage','work_item_move'} or name in TOOL_OPERATIONS or name in WORKFLOW_TOOLS:
+        if name in {'calendar_change','automation_save','automation_manage','work_item_move','agent_card_save'} or name in TOOL_OPERATIONS or name in WORKFLOW_TOOLS:
             arguments['_call_id']=call_id
         if name in {'workspace_search','workspace_read_symbol','workspace_patch'}:
             wait.update({key:arguments[key][:200] for key in ('symbol','revision') if isinstance(arguments.get(key),str)})

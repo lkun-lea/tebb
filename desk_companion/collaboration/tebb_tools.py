@@ -86,4 +86,6 @@ def specs(request):
         return dict(server=server,tools=mcp.list_tools(server,servers[server]))
     out.append(spec('mcp_catalog','发现已配置MCP服务器；提供server则读取该服务工具及参数。配置/凭据不返回。',dict(server=string),[],catalog))
     out.append(spec('mcp_call','按发现的服务/工具及其真实参数调用MCP，不猜工具名；失败不自动重试外部写入。',dict(server=string,tool=string,arguments=dict(type='object')),['server','tool','arguments'],lambda args:mcp.call_mcp_tool(args['server'],args['tool'],args['arguments']),False))
+    from desk_companion.collaboration.agent_card_tools import specs as card_specs
+    out.extend(card_specs(request, product))
     return out

@@ -15,6 +15,14 @@ def execute(host,run_id,tool,args):
                 run['kind'] != 'task' or not run.get('task') or run['task'] != args.get('_task_id')
             ):
                 raise ValueError('原事项工具调用所属的任务已结束或阶段不匹配。')
+            if tool in {'agent_cards_list','agent_card_save'}:
+                from desk_companion.planning import agent_cards
+                if run['kind'] != 'task' or run.get('task_type') == 'workspace_question' or not run.get('task') or run['task'] != args.get('_task_id'):
+                    raise ValueError('卡片工具需要当前账号的有效执行任务')
+                if tool == 'agent_cards_list':
+                    return dict(ok=True, **agent_cards.workspace(state,run['conversation']))
+                payload = {k:v for k,v in args.items() if k not in {'_task_id','_call_id'}}
+                return agent_cards.save(state,run,payload,args.get('_call_id'))
             project_id=run.get('workspace',{}).get('project_id','')
         args=copy.deepcopy(args)
         call_id=str(args.pop('_call_id',''))

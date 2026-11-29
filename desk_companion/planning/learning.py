@@ -40,7 +40,7 @@ def _question(raw):
     return result
 
 
-def _definition(raw):
+def normalize_definition(raw):
     nodes = []
     bindings = {}
     if not isinstance(raw.get('nodes'), list) or not 1 <= len(raw['nodes']) <= 40:
@@ -159,7 +159,7 @@ def _apply(state, payload, allowed):
             _conversation(state, conversation)
         raw = (AI_INFRA
                if payload.get('template') == 'ai-infra' else payload['definition'])
-        plan = _definition(raw)
+        plan = normalize_definition(raw)
         plan.update(id=uuid4().hex, conversation=conversation, version=1, attempts=[], deferred={})
         bucket['plans'].append(plan)
     else:
@@ -186,6 +186,12 @@ def _apply(state, payload, allowed):
                     choice=choice, passed=passed, feedback=q['mastery'] if passed else q['hint'],
                     source_ids=[s['id'] for s in node['sources']]))
                 plan['deferred'].pop(node['id'], None)
+        elif action == 'revise_definition':
+            definition = normalize_definition(payload['definition'])
+            used = {a['node'] for a in plan['attempts']} | set(plan['deferred'])
+            if any(n not in definition['nodes'] for n in plan['nodes'] if n['id'] in used):
+                raise ValueError('请保留已作答或已延期节点的题目与资料')
+            plan.update(definition)
         elif action in ('correct','remove'):
             attempt = _find(plan['attempts'], payload['attempt'])
             if action == 'remove':

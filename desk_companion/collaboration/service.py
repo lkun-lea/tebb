@@ -441,7 +441,9 @@ class Collaboration:
             from desk_companion.planning.today import attach_mobile_board
             history = self._shared_history(state, allowed)
             attach_mobile_board(state, history)
-            return dict(history=history, questions=self._mobile_questions(state))
+            from desk_companion.planning.agent_cards import shared_workspace
+            return dict(history=history, questions=self._mobile_questions(state),
+                        agent_cards=shared_workspace(state, allowed))
 
     def _mobile_questions(self, state):
         from desk_companion.collaboration.clarification import version
@@ -474,7 +476,8 @@ class Collaboration:
         # Business items and calendar receipts have their own authenticated services.
         for key in ("work_items", "schedule_links", "schedule_operations", "schedule_days", "schedule_weeks", "schedule_reads", "schedule_read_version", "local_calendar_events", "local_calendar_operations", "calendar_sync_batches"):
             result.pop(key, None)
-        result.pop('learning', None)
+        for key in ('learning', 'agent_cards', 'agent_card_operations', 'agent_card_contents'):
+            result.pop(key, None)
         result.pop('today_board', None)
         # Internal snapshots/keys/worker requests never cross the browser boundary.
         for run in result["runs"]:
@@ -1388,6 +1391,10 @@ class Collaboration:
                 children=by_parent.get(plan['id'],[])
                 if children:
                     plan['delivery_state']='running' if any(c['state'] in ACTIVE for c in children) else 'succeeded' if all(c['state']=='succeeded' for c in children) else 'failed'
+
+    def agent_cards_workspace(self):
+        from desk_companion.planning.agent_cards import workspace
+        return workspace(read_snapshot(self.path))
 
     def learning_workspace(self, conversation=None):
         from desk_companion.planning.learning import migrate, workspace
