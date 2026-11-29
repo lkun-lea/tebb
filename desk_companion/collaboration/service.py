@@ -1382,11 +1382,11 @@ class Collaboration:
                 if children:
                     plan['delivery_state']='running' if any(c['state'] in ACTIVE for c in children) else 'succeeded' if all(c['state']=='succeeded' for c in children) else 'failed'
 
-    def today_board(self, preferences=None, *, scheduled=False, now=None):
+    def today_board(self, preferences=None, *, feedback=None, scheduled=False, now=None):
         from desk_companion.planning.today import due_slots, project_board
 
         now = now or datetime.now().astimezone()
-        if preferences is None:
+        if preferences is None and feedback is None:
             state = read_snapshot(self.path)
             board = state.get('today_board')
             if board is None and scheduled:
@@ -1399,7 +1399,7 @@ class Collaboration:
         with self.lock, transaction(self.path) as (state, _):
             if scheduled and 'today_board' not in state:
                 return None
-            return project_board(state, self._mobile_questions(state), preferences, scheduled, now)
+            return project_board(state, self._mobile_questions(state), preferences, scheduled, now, feedback=feedback)
 
     def _loop(self):
         next_brief = 0

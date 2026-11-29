@@ -88,8 +88,8 @@ class Bridge:
         from desk_companion.desktop.pet_preferences import save
         return save(skin, size)
 
-    def today_board(self, preferences=None) -> dict:
-        return self._host.collaboration.today_board(preferences)
+    def today_board(self, preferences=None, feedback=None) -> dict:
+        return self._host.collaboration.today_board(preferences, feedback=feedback)
 
     def load_collaboration(self, since="") -> dict:
         return self._host.collaboration.snapshot(since=since)

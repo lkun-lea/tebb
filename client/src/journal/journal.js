@@ -53,10 +53,25 @@ class TodayJournal {
     make(head,'h1','',state==='quiet'?'今天，慢一点。':(data.greeting || '你好')+(data.name?'，'+data.name:'。'));
     make(head,'p','',q?'有一件事，需要你定下来。':receivedToday?'原任务已经收到你的答复。':'今天还没有新的待答任务。');
     make(head,'span','jr-mascot').ariaHidden='true';
-    const card = (label,title) => {
+    const card = (label,title,source=record?.run) => {
       const a=make(content,'article','jr-card');
       if (label === '项目进展') a.classList.add('jr-project');
       if (stateChanged && record && a === content.querySelector('.jr-card')) a.classList.add('jr-arrival');
+      if (this.mode==='desktop' && source && data.online) {
+        const menu=make(a,'details','jr-feedback');
+        const trigger=make(menu,'summary','','⋯');
+        trigger.setAttribute('aria-label',label+'卡片选项');
+        const panel=make(menu,'div','jr-feedback-panel');
+        const submit=(reason,text)=>{menu.open=false;return this.action({type:'card-feedback',run:source,reason,text});};
+        button(panel,'调整卡片',()=>{
+          panel.replaceChildren();
+          const label=make(panel,'label','','优先推荐含以下词的卡片（空格分隔）');
+          const input=make(label,'textarea','');input.maxLength=200;input.value=data.priority_words||'';
+          button(panel,'保存偏好',()=>submit('adjust',input.value));input.focus();
+        });
+        for(const [reason,name] of [['irrelevant','不感兴趣'],['incorrect','信息有误'],['duplicate','内容重复']])
+          button(panel,name,()=>submit(reason));
+      }
       make(a,'small','jr-kicker',label);
       make(a,'h2','',title);
       return a;
@@ -174,7 +189,7 @@ class TodayJournal {
       button(a,'查看来源会话 ↗',open);
     }
     for(const section of data.sections || []){
-      const a=card('今日手记',section.title);
+      const a=card('今日手记',section.title,section.key);
       if(!section.rows.length)make(a,'p','jr-context',section.empty || '暂无符合偏好的记录。');
       for(const row of section.rows)button(a,row.title,()=>this.action({type:'source',conversation:row.conversation,run:row.source}));
     }

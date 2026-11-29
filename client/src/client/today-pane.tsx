@@ -1,3 +1,4 @@
+import {notifyReceipt} from "./toast";
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import '../journal/buttons.js';
 import '../journal/journal.js';
@@ -10,7 +11,7 @@ import {usePageActive} from './page-stack';
 import './today-pane.css';
 
 import type { ChoiceAnswer } from './clarification-state';
-type JournalAction = {type:string; answers?:Record<string,ChoiceAnswer>; run?:string; version?:string; conversation?:string; text?:string};
+type JournalAction = {reason?:string;type:string; answers?:Record<string,ChoiceAnswer>; run?:string; version?:string; conversation?:string; text?:string};
 type JournalView = {update:(data:unknown)=>void};
 declare global { interface Window { TodayJournal:new(root:HTMLElement,action:(a:JournalAction)=>void)=>JournalView } }
 
@@ -72,7 +73,11 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
     if(a.type==='select')return setSelected(a.run || '');
     if(a.type==='chat' && onChat)return onChat();
     try {
-      if((a.type==='answer'||a.type==='form-answer') && info){
+      if(a.type==='card-feedback' && info){
+        setBusy(true);
+        setBoard(await rpc<Board>(info,'today_board',{feedback:{source:a.run,reason:a.reason,words:a.text}}));
+        notifyReceipt(a.reason==='adjust'?'已保存推荐偏好':'已反馈，这张卡片将不再推荐');
+      } else if((a.type==='answer'||a.type==='form-answer') && info){
         setBusy(true);
         const result=await rpc<{ok:boolean;error?:string}>(info,'collaboration_action',{action:a.type==='form-answer' ? {type:'clarification_answer',id:a.run,conversation:a.conversation,version:a.version,answers:a.answers,request_id:crypto.randomUUID()} : {
           type:'send',run:a.run,conversation:a.conversation,question_version:a.version,text:a.text,request_id:crypto.randomUUID()
@@ -90,8 +95,8 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
   useLayoutEffect(()=>{
     if(!board)return;
     const questions=[...board.questions].sort((a,b)=>Number(b.run===selected)-Number(a.run===selected));
-    const sections=[...(board.events.length?[{title:'项目时间线',rows:board.events}]:[]),
-      ...board.reports.map(report=>({title:slots[report.slot as keyof typeof slots],rows:report.rows}))];
+    const sections=[...(board.events.length?[{key:board.day+':timeline',title:'项目时间线',rows:board.events}]:[]),
+      ...board.reports.map(report=>({key:board.day+':'+report.slot,title:slots[report.slot as keyof typeof slots],rows:report.rows}))];
     viewer.current?.update({...board,questions,sections,solo,busy,online:Boolean(info)&&!error,
       notice:actionError||error,settings:true,profiles:Boolean(onProfiles)});
   },[board,solo,busy,selected,info,actionError,error]);

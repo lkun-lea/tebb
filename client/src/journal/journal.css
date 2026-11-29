@@ -240,3 +240,11 @@
 .journal[data-light=moon] :is(.jr-note,.jr-nav,.jr-choices,.jr-button) {background:#34415d;color:#edf5ff}
 .journal[data-light=moon] .jr-button[aria-pressed=true] {background:#244e72;color:#e4f6ff;border-color:#88d5ff}
 .journal[data-light=moon] .jr-notice {background:#554633;color:#fff3d7}
+
+.jr-card:has(.jr-feedback){position:relative;overflow:visible}
+.jr-feedback{position:absolute;top:8px;right:10px;z-index:2}
+.jr-card:has(.jr-feedback[open]){z-index:4}
+.jr-feedback summary{cursor:pointer;list-style:none;text-align:center;width:32px;font-size:20px}
+.jr-feedback-panel{position:absolute;right:0;display:grid;gap:4px;min-width:130px;padding:8px;border-radius:12px;background:#f4f7fb;color:#243044;box-shadow:0 4px 18px #14213b33}
+[data-light=moon] .jr-feedback-panel{background:#29334b;color:#eef4ff}
+.jr-feedback-panel textarea{width:190px;display:block;color:inherit;background:transparent;border:1px solid currentColor}

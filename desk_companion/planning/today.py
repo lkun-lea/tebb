@@ -69,7 +69,7 @@ def latest_receipt(state, conversation=None):
         return dict(latest, day=datetime.fromtimestamp(latest['accepted']).date().isoformat())
 
 
-def project_board(state, questions, preferences, scheduled, now):
+def project_board(state, questions, preferences, scheduled, now, feedback=None):
     board = state.setdefault('today_board', dict(preferences=defaults()))
     config = board['preferences']
     projects = [dict(id=p['id'], name=p['name']) for p in state['projects']]
@@ -98,6 +98,31 @@ def project_board(state, questions, preferences, scheduled, now):
                                      frequency=frequency)
         board['preferences'] = config = next_config
     events = timeline(state, config['project'])
+    day = now.strftime('%Y-%m-%d')
+    hidden = board.setdefault('dismissed_cards', {})
+    if feedback is not None:
+        if not isinstance(feedback, dict):
+            raise ValueError('无效的卡片反馈。')
+        source = feedback.get('source')
+        valid = {run['id'] for run in state['runs']}
+        valid.update(f'{day}:{slot}' for slot in ('morning', 'evening', 'timeline'))
+        if not isinstance(source, str) or source not in valid:
+            raise ValueError('卡片来源已变化，请刷新。')
+        reason = feedback.get('reason')
+        if reason == 'adjust':
+            words = feedback.get('words')
+            if not isinstance(words, str) or len(words) > 200:
+                raise ValueError('偏好最多 200 字。')
+            board['priority_words'] = words.strip()
+        elif reason in ('irrelevant', 'incorrect', 'duplicate'):
+            hidden[source] = reason
+        else:
+            raise ValueError('请选择反馈类型。')
+    words = board.get('priority_words', '').casefold().split()
+    def prioritize(rows):
+        return sorted(rows, key=lambda row: sum(word in (row.get('prompt','')+' '+row['title']).casefold() for word in words), reverse=True)
+    questions = prioritize(q for q in questions if q['run'] not in hidden)
+    events = prioritize(e for e in events if e['source'] not in hidden)
     if not scheduled:
         forms = {run['id']: run['clarification_form'] for run in state['runs'] if run.get('clarification_form')}
         for question in questions:
@@ -107,8 +132,12 @@ def project_board(state, questions, preferences, scheduled, now):
     update_reports(board, now, questions, events)
     if not scheduled:
         day = now.strftime('%Y-%m-%d')
-        return dict(day=day, receipt=latest_receipt(state), preferences=config, projects=projects, questions=questions, events=events,
-                    reports=[r for r in board['reports'].values() if r['date'] == day])
+        receipt = latest_receipt(state)
+        return dict(day=day, receipt=receipt if receipt and receipt['run'] not in hidden else None,
+                    preferences=config, projects=projects, priority_words=board.get('priority_words', ''),
+                    questions=questions, events=[] if day+':timeline' in hidden else events,
+                    reports=[dict(r, rows=prioritize(row for row in r['rows'] if row['source'] not in hidden))
+                             for r in board['reports'].values() if r['date'] == day and day+':'+r['slot'] not in hidden])
 
 
 def attach_mobile_board(state, history, now=None):

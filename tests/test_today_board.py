@@ -13,6 +13,31 @@ class TodayBoardTests(unittest.TestCase):
         self.service = self.flow.service
         self.start = datetime(2026, 11, 26, 6)
 
+    def test_dismissal_filters_persisted_report_without_resolving_task(self):
+        run = self.flow.send('反馈测试')
+        self.flow.finish(run['id'], [self.flow.control('request_clarification', question='需要多少分钟？')])
+        now = self.start.replace(hour=9)
+        before = self.service.today_board(now=now)
+        self.assertTrue(before['questions'])
+        for reason in ('irrelevant', 'incorrect', 'duplicate'):
+            self.service.today_board(feedback=dict(source=run['id'], reason=reason), now=now)
+            board = self.service.today_board(now=now)
+            self.assertFalse(board['questions'])
+            self.assertFalse(any(row['source']==run['id'] for report in board['reports'] for row in report['rows']))
+        with transaction(self.service.path) as (state, _):
+            self.assertEqual(next(r for r in state['runs'] if r['id']==run['id'])['state'], 'needs_input')
+
+    def test_preferred_words_reorder_next_projection_and_new_report(self):
+        from desk_companion.planning.today import project_board
+        state = dict(projects=[], runs=[dict(id='a'), dict(id='b')])
+        questions = [dict(run=key, conversation='chat', title=title, prompt=title)
+                     for key, title in [('a','日常安排'), ('b','课程复习')]]
+        before = self.start
+        project_board(state, questions, None, False, before, dict(source='a', reason='adjust', words='课程'))
+        board = project_board(state, questions, None, False, before.replace(hour=9))
+        self.assertEqual([q['run'] for q in board['questions']], ['b','a'])
+        self.assertEqual([r['source'] for r in board['reports'][0]['rows']], ['b','a'])
+
     def test_generated_board_can_be_read_while_another_connection_holds_write_lock(self):
         due = self.start.replace(hour=21)
         board = self.service.today_board(now=due)
