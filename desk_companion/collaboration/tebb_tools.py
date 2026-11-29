@@ -86,6 +86,16 @@ def specs(request):
         return dict(server=server,tools=mcp.list_tools(server,servers[server]))
     out.append(spec('mcp_catalog','发现已配置MCP服务器；提供server则读取该服务工具及参数。配置/凭据不返回。',dict(server=string),[],catalog))
     out.append(spec('mcp_call','按发现的服务/工具及其真实参数调用MCP，不猜工具名；失败不自动重试外部写入。',dict(server=string,tool=string,arguments=dict(type='object')),['server','tool','arguments'],lambda args:mcp.call_mcp_tool(args['server'],args['tool'],args['arguments']),False))
+    if request.get('personal_notes_allowed'):
+        ident = dict(session_id=string, note_id=string)
+        operations = [
+            ('personal_note_find', '按标题关键词查询当前账号本地笔记及编号，返回真实匹配数量。', dict(query=string), ['query']),
+            ('personal_note_read', '已知完整标题时直接用 title 一步读取唯一笔记，可获得编号、正文及 revision。也可传 session_id 和 note_id 读回指定笔记。', dict(**ident,title=string), []),
+            ('personal_note_write', '用户要求创建或修改 tebb 本地笔记时保存到笔记页。新建给标题正文，重试保持原标题；更正时先按完整标题 personal_note_read，再传原两个编号和 revision。readback_verified=true 表示写后已按同一编号再次读取原生存储且逐字一致。交付时简短告知笔记标题和实际正文；版本和重试历史仅在用户询问时展开。', dict(**ident,title=string,body=string,revision=string), ['title','body'])]
+        for name, description, fields, required in operations:
+            out.append(spec(name, description, fields, required,
+                            lambda args,n=name:product(n,{**args,'_task_id':request['task_id']}),
+                            readonly=name!='personal_note_write'))
     from desk_companion.collaboration.agent_card_tools import specs as card_specs
     out.extend(card_specs(request, product))
     return out

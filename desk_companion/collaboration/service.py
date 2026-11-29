@@ -1168,6 +1168,8 @@ class Collaboration:
                         execution_steps=(parent or run).get('execution_steps', []), plan_revision=run.get('plan_revision', 0),
                         source_topics=run.get('source_topics',[]),dependencies=dependencies(run),execution_runtime=run.get('execution_runtime','legacy'),
                         source_evidence=run.get("source_evidence",[]),evidence=run.get("evidence",[]),handoffs=run.get('handoffs',[]))
+                    from desk_companion.knowledge.personal_note_tools import available as personal_notes_allowed
+                    request['personal_notes_allowed'] = personal_notes_allowed(state, run)
                     if run['kind'] == 'route' or run.get('card_revision_target'):
                         from desk_companion.planning.agent_cards import routing_context
                         request['card_context'] = routing_context(state, run)

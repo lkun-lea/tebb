@@ -15,6 +15,11 @@ def execute(host,run_id,tool,args):
                 run['kind'] != 'task' or not run.get('task') or run['task'] != args.get('_task_id')
             ):
                 raise ValueError('原事项工具调用所属的任务已结束或阶段不匹配。')
+            if tool in {'personal_note_find','personal_note_read','personal_note_write'}:
+                from desk_companion.knowledge import personal_note_tools
+                if not personal_note_tools.available(state,run) or not run.get('task') or run['task'] != args.get('_task_id'):
+                    raise ValueError('个人笔记需要当前账号有效的桌面主聊任务')
+                return personal_note_tools.execute(tool,args,run['conversation'])
             if tool in {'agent_cards_list','agent_card_save'}:
                 from desk_companion.planning import agent_cards
                 if run['kind'] != 'task' or run.get('task_type') == 'workspace_question' or not run.get('task') or run['task'] != args.get('_task_id'):

@@ -55,6 +55,11 @@ def _now() -> str:
     return datetime.now(TZ).isoformat(timespec="seconds")
 
 
+def saved_note_records():
+    """Saved note text across this account's notebook sessions, including legacy sessions."""
+    return [(s['id'], n) for s in _read()['sessions'] for n in s['notes']]
+
+
 def recent_mobile_previews():
     book = _read()
     notes = sorted((note for session in book['sessions'] for note in session['notes']),
