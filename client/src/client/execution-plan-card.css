@@ -1,0 +1,6 @@
+.cp-execution-plan { margin-block: .45rem; padding: .65rem .85rem; border-inline-start: 2px solid var(--tebb-action); overflow-wrap: anywhere; }
+.cp-execution-plan ol { padding-inline-start: 1.4em; }
+.cp-execution-plan[data-enter] { animation: cp-plan-appear var(--tebb-enter) var(--tebb-ease) both; }
+@keyframes cp-plan-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .cp-execution-plan[data-enter] { animation: none; } }
+[data-reduce-motion=true] .cp-execution-plan[data-enter] { animation: none; }
