@@ -1,5 +1,4 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { LearningPlanForm } from './learning-plan-form';
 import { useEffect, useRef, useState } from 'react';
 import { rpc, type BackendInfo } from './api';
 import type { ReactNode } from 'react';
@@ -67,17 +66,18 @@ function LearningSource({ href, children }: { href: string; children: ReactNode 
 export function LearningChallenge({
   info,
   memory = false,
+  initialPlan = '',
   evidenceId = '',
 }: {
   info: BackendInfo;
   memory?: boolean;
+  initialPlan?: string;
   evidenceId?: string;
 }) {
-  const [creating, setCreating] = useState(false);
   const [board, setBoard] = useState<Board>(),
     [planId, setPlan] = useState(''),
     [nodeId, setNode] = useState('');
-  const [page, setPage] = useState<Page>(memory ? '学习记忆' : '今日'),
+  const [page, setPage] = useState<Page>(memory ? '学习记忆' : initialPlan ? '挑战总览' : '今日'),
     [review, setReview] = useState(false),
     [refs, setRefs] = useState(false);
   const [error, setError] = useState(''),
@@ -96,7 +96,7 @@ export function LearningChallenge({
     let timer: number;
     setBoard(undefined);
     setError('');
-    setPlan(evidenceId.split(':')[1] || '');
+    setPlan(initialPlan || evidenceId.split(':')[1] || '');
     setNode('');
     setEdit('');
     setRemove('');
@@ -118,7 +118,7 @@ export function LearningChallenge({
       epoch.current++;
       clearTimeout(timer);
     };
-  }, [info.port, info.token, evidenceId]);
+  }, [info.port, info.token, evidenceId, initialPlan]);
   const targetAttempt = evidenceId.split(':')[2];
   const targetRef = useRef<HTMLElement | null>(null);
   const loaded = !!board;
@@ -154,7 +154,7 @@ export function LearningChallenge({
     setError('');
     const payload = {
       type,
-      ...(type !== 'create' && plan ? { plan: plan.id, version: plan.version } : {}),
+      ...(plan ? { plan: plan.id, version: plan.version } : {}),
       ...fields,
     };
     const signature = JSON.stringify(payload);
@@ -166,12 +166,6 @@ export function LearningChallenge({
       });
       if (current === epoch.current) {
         setBoard((prev) => ({ ...prev, ...next }));
-        if (type === 'create') {
-          setPlan(next.plans.at(-1)?.id || '');
-          setNode('');
-          setCreating(false);
-          setPage('今日');
-        }
         setEdit('');
         setRemove('');
         retry.current.signature = '';
@@ -217,6 +211,7 @@ export function LearningChallenge({
       plan.deferred[n.id] !== today,
   );
   const active = plan?.nodes.find((n) => !passedChallenge(n) && plan.deferred[n.id] !== today);
+  if (!plan && !memory) return null;
   const labels: Page[] = ['挑战总览', '学习路线', '学习记忆', '进展分析'];
   return (
     <section
@@ -248,31 +243,12 @@ export function LearningChallenge({
         </header>
       )}
       {error && <p role="alert">{error}</p>}
-      {!board && !error && <p>正在读取学习计划…</p>}
-      {board && !plan && (
-        <>
-          <b className="lc-category">学习挑战</b>
-          <p>建立学习计划后，今日在这里出题。</p>
-          {!creating && (
-            <button className="lc-primary" onClick={() => setCreating(true)}>
-              建立学习计划
-            </button>
-          )}
-          {creating && (
-            <button disabled={busy} onClick={() => void act('create', { template: 'ai-infra' })}>
-              创建 AI-Infra 学习计划
-            </button>
-          )}
-        </>
-      )}
-      {board && ((!plan && creating) || page === '学习路线') && (
-        <LearningPlanForm busy={busy} save={(definition) => act('create', { definition })} />
-      )}
       {board && plan && node && (
         <>
           {page === '今日' && (
             <article className="lc-today-card">
               <small className="lc-category">学习挑战 · {plan.title}</small>
+              {plan.source_title && <small>来源：{plan.source_title}</small>}
               <h3 className="lc-question">
                 {active?.question.prompt || due?.review.prompt || '今日学习已安排妥当'}
               </h3>

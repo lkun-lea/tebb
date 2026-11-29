@@ -34,7 +34,7 @@ async function openGroup(view){
 function environment() {
   const saved = new Map(), timers = new Map(); let seq = 0;
   global.localStorage = { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
-  global.window = { setInterval(fn) { timers.set(++seq, fn); return seq; }, clearInterval(id) { timers.delete(id); } };
+  global.window = { setTimeout: () => ++seq, setInterval(fn) { timers.set(++seq, fn); return seq; }, clearInterval(id) { timers.delete(id); } };
   global.document = { documentElement: { classList: { contains: () => true, toggle() {} } }, activeElement: { focus() {} }, getElementById() {} };
   return { saved, timers };
 }
@@ -558,7 +558,7 @@ test('failed project saves keep the name and dialog available for retry', async 
 });
 
 test('real folder entry opens the chooser and creates a folder-bound project without a manual name form',async()=>{
- environment();const actions=[],calls=[];const {ChatPrototype}=load('chat-prototype',{'./api':{rpc:async(_i,method,args)=>{calls.push({method,args});return {paths:['E:/Atlas']};}}});let view;
+ environment();const actions=[],calls=[];const {ChatPrototype}=load('chat-prototype',{'./api':{rpc:async(_i,method,args)=>{if(method==='agent_cards_workspace')return {cards:[]};calls.push({method,args});return {paths:['E:/Atlas']};}}});let view;
  await act(async()=>{view=create(React.createElement(ChatPrototype,{backend:{port:1,token:'fixture'},live:{state:initialDemo(),busy:false,error:'',act:async a=>{actions.push(a);return true;}}}));});
  await act(async()=>button(view,'打开文件夹').props.onClick());
  assert.equal(calls[0].args.operation,'pick');assert.equal(actions[0].type,'open_folder_project');assert.equal(actions[0].primary,'E:/Atlas');
