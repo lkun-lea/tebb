@@ -74,6 +74,27 @@ class AgentCardsTest(unittest.TestCase):
         with self.assertRaises(ValueError):cards.save(self.state,self.run,new,'unsafe')
         self.assertEqual(len(learning.workspace(self.state)['plans'][0]['attempts']),1)
 
+    def test_web_basis_requires_a_real_body_and_preserves_the_source_link(self):
+        from desk_companion.integrations.web.web_sources import source_catalog
+        page=dict(kind='page',level='snippet',url='https://example.org/course',title='学习资料',text='仅有摘要')
+        self.run['evidence']=[page]
+        ref=source_catalog([page])[0]['id']
+        payload={**self.payload,'items':[dict(self.payload['items'][0],basis=ref)]}
+        with self.assertRaises(ValueError):self.save(**payload)
+        page.update(level='body',text='实际读到的材料')
+        self.save(**payload)
+        item=cards.workspace(self.state)['cards'][0]['items'][0]
+        self.assertEqual((item['basis'],item['source_url']),(ref,page['url']))
+
+    def test_user_supplied_basis_is_not_a_world_state_or_a_new_card_on_retry(self):
+        payload={**self.payload,'items':[dict(self.payload['items'][0],basis='user')]}
+        first=self.save(**payload)
+        repeat=cards.save(self.state,{**self.run,'id':'follow'},payload,'retry')
+        self.assertEqual(repeat['card_id'],first['card_id'])
+        item=cards.workspace(self.state)['cards'][0]['items'][0]
+        self.assertEqual(item['basis'],'user')
+        self.assertNotIn('status',item)
+
     def test_provider_textual_calls_cannot_become_a_final_card_receipt(self):
         from desk_companion.collaboration.collaboration_worker import is_tool_markup
         self.assertTrue(is_tool_markup(' <｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name="agent_cards_list">'))

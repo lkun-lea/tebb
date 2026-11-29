@@ -281,9 +281,9 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             messages[0]['content'] += '\n按实际能力选择执行方式：tebb 自身可搜索、读取视频字幕、核对本人日程和调用工作流。不能仅因步骤多就把这些能力交给只有网页读取权限的伙伴。需要由自己顺序使用这些工具时选择 direct。'
         if request.get('requested_strategy')=='delegate':
             messages[0]['content']+='\n用户已明确选择协作；目标就绪后必须申请delegate分工，不能改为direct。仍须对真正缺失的目标/材料先request_clarification。'
-        messages[0]['content']+='\n用户明确要求图表时，start_background_task设置requires_charts=true，交付需有真实构建的图表；普通技术报告按需要使用图表。'
+        messages[0]['content']+='\n只有用户明确要求绘图时，chart_request_quote 才填写该句原话。比较、推荐、今日资料卡和文字清单本身不要求制图，省略该字段。'
         messages[0]['content']+='\n按原始用户请求选task_type。查看本地目录、解释项目代码、看看有没有bug默认workspace_question，读文件后直接答，选direct。明确要求复现、运行、修复、验证、验收或其他操作选execution，即使缺少权限也不能降级。解释如何运行和实际要求运行需区分。'
-        extra['start_background_task'] = dict(type='function', function=dict(name='start_background_task', description='目标明确后开始执行。简单工作选direct；确需独立职责分工才选delegate。不执行业务工具。', parameters=dict(type='object', properties={'instructions': {'type':'string'}, 'task_type':{'type':'string','enum':['workspace_question','execution']}, 'strategy':{'type':'string','enum':['direct','delegate']}, 'requires_charts':{'type':'boolean','description':'用户明确要求必须有图表时为true，不能以无图正文冒充完整交付'}}, required=['instructions','task_type'], additionalProperties=False)))
+        extra['start_background_task'] = dict(type='function', function=dict(name='start_background_task', description='目标明确后开始执行。简单工作选direct；确需独立职责分工才选delegate。不执行业务工具。', parameters=dict(type='object', properties={'instructions': {'type':'string'}, 'task_type':{'type':'string','enum':['workspace_question','execution']}, 'strategy':{'type':'string','enum':['direct','delegate']}, 'chart_request_quote':{'type':'string','description':'仅当用户要求必交图表时，引用明确要求画图的原话，否则省略。'}}, required=['instructions','task_type'], additionalProperties=False)))
         from desk_companion.collaboration.clarification import MODEL_QUESTION_SCHEMA, model_decision
         extra['start_background_task']['function']['parameters']['properties']['steps'] = dict(
             type='array', minItems=1, maxItems=12, description='执行清单，按依赖排序。每项写具体动作、可核验交付物及对外影响；单步任务只填一项。',
@@ -744,7 +744,13 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                         decision=parse_route(json.dumps(dict(mode='clarify',text=value['question'],**({'questions':value['questions']}if value.get('questions')is not None else{}))))
                     else:
                         if not 1<=len(calls)<=3 or any(c['function']['name']!='start_background_task' for c in calls): raise ValueError()
-                        decisions=[parse_route(json.dumps(dict(mode='task',**json.loads(c['function'].get('arguments') or '{}')))) for c in calls]
+                        decisions=[]
+                        for call in calls:
+                            args=json.loads(call['function'].get('arguments') or '{}')
+                            quote=args.pop('chart_request_quote', '')
+                            # A tool suggestion cannot add a compulsory deliverable to the user's goal.
+                            args['requires_charts']=bool(isinstance(quote,str) and quote.strip() and quote in request['text'])
+                            decisions.append(parse_route(json.dumps(dict(mode='task',**args))))
                         if any(not d.get('steps') for d in decisions):
                             raise ValueError('缺少执行清单。')
                         decision=decisions[0] if len(decisions)==1 else dict(mode='task',instructions=request['text'],strategy='direct',steps=[step for d in decisions for step in d['steps']],**({'requires_charts':True} if any(d.get('requires_charts') for d in decisions) else {}))

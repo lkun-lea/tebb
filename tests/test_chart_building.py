@@ -79,7 +79,7 @@ class BuildingWorkerTests(unittest.TestCase):
 
     def test_direct_partner_real_worker_correction_is_visible_in_same_task(self):
         root=self.service.action(dict(type='send',conversation='dm-chart',text='用流程图解释当前材料',mode='auto',request_id=uuid.uuid4().hex))['state']['runs'][-1]
-        self.finish(root['id'],[self.control('start_background_task',instructions='用流程图解释当前材料',requires_charts=True)])
+        self.finish(root['id'],[self.control('start_background_task',instructions='用流程图解释当前材料',chart_request_quote='用流程图解释当前材料')])
         self.service.tick();run=self.service.execution_status(root['id']);request=copy.deepcopy(self.work.requests[run['task']]);request['limits']=dict(call_timeout=10,task_timeout=60)
         self.assertEqual(request['members'],[]);self.assertEqual(request['role']['tools'],['构建图表'])
         events=[];calls=[];broken={**fixture.FLOW,'calification':'说明','edges':[[0,1],[1,2],[2,1]],'edge_labels':['输入'],'flow_style':'steps'}
@@ -101,7 +101,7 @@ class BuildingWorkerTests(unittest.TestCase):
 
     def test_tebb_can_delegate_chart_partner_and_cancel_original_chain(self):
         root=self.send('请让图表助手把材料画成图')
-        self.finish(root['id'],[self.control('start_background_task',instructions='图表助手画图',strategy='delegate',requires_charts=True)])
+        self.finish(root['id'],[self.control('start_background_task',instructions='图表助手画图',strategy='delegate',chart_request_quote='画成图')])
         plan=dict(tasks=[dict(agent_id='chart',title='组织流程图',instructions='仅根据已有材料画图',depends_on=None)])
         self.finish(root['id'],[self.control('submit_plan',**plan)])
         self.service.tick();self.service.tick();child=next(r for r in self.state()['runs'] if r.get('parent')==root['id'])

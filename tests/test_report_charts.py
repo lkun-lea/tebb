@@ -131,9 +131,16 @@ class ChartWorkerTests(unittest.TestCase):
     finish=flow.ExecutionFlowTests.finish
     control=flow.ExecutionFlowTests.control
 
+    def test_comparison_without_a_chart_request_does_not_require_a_chart(self):
+        root=self.send('比较两个周末手作体验并推荐一个')
+        self.finish(root['id'],[self.control('start_background_task',instructions='制作对比图',chart_request_quote='制作对比图')])
+        self.service.tick()
+        run=self.service.execution_status(root['id'])
+        self.assertFalse(self.work.requests[run['task']]['requires_charts'])
+
     def test_invalid_chart_parameters_do_not_exhaust_shared_render_budget(self):
         root=self.send('把刚才的讲解改为流程图')
-        self.finish(root['id'],[self.control('start_background_task',instructions='做流程图',requires_charts=True)])
+        self.finish(root['id'],[self.control('start_background_task',instructions='做流程图',chart_request_quote='流程图')])
         self.service.tick();run=self.service.execution_status(root['id']);request=copy.deepcopy(self.work.requests[run['task']])
         request['limits']=dict(call_timeout=10,task_timeout=60)
         events=[];calls=[]
@@ -157,7 +164,7 @@ class ChartWorkerTests(unittest.TestCase):
 
     def test_real_worker_tool_receipt_is_rendered_into_original_root_and_required_flag_survives(self):
         root=self.send('做一张流程图')
-        self.finish(root['id'],[self.control('start_background_task',instructions='做流程图',requires_charts=True)])
+        self.finish(root['id'],[self.control('start_background_task',instructions='做流程图',chart_request_quote='流程图')])
         self.service.tick();run=self.service.execution_status(root['id']);request=copy.deepcopy(self.work.requests[run['task']]);request['limits']=dict(call_timeout=10,task_timeout=60)
         events=[]
         class Model:
@@ -176,7 +183,7 @@ class ChartWorkerTests(unittest.TestCase):
 
     def test_missing_chart_gets_one_bounded_correction_then_real_receipt(self):
         root=self.send('报告必须有图表')
-        self.finish(root['id'],[self.control('start_background_task',instructions='报告含图',requires_charts=True)])
+        self.finish(root['id'],[self.control('start_background_task',instructions='报告含图',chart_request_quote='必须有图表')])
         self.service.tick();run=self.service.execution_status(root['id']);request=copy.deepcopy(self.work.requests[run['task']]);request['limits']=dict(call_timeout=10,task_timeout=60)
         events=[];calls=[]
         class Model:
