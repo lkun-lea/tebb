@@ -34,6 +34,20 @@ const {chromium} = require(process.env.UI_PLAYWRIGHT_CORE_PATH || 'playwright-co
     }
     await trigger.click();await page.getByRole('button',{name:'调整卡片 告诉 tebb 你希望怎么改',exact:true}).click();
     assert.equal(await page.evaluate(()=>window.feedback.type),'edit-card-preference');
+    await page.evaluate(()=>new TodayJournal(document.querySelector('main'),()=>{}).update({
+      day:'2026-11-29',online:true,sections:[],questions:[{run:'sample',version:'v1',conversation:'chat',
+        asked:Date.now()/1000,prompt:'会议需要多少分钟？',title:'测试会议'}]
+    }));
+    const questionTrigger=page.getByRole('button',{name:'待答任务卡片选项'});
+    for(const width of [320,900]){
+      await page.setViewportSize({width,height:480});
+      const stamp=await page.locator('.jr-stamp').boundingBox();
+      const button=await questionTrigger.boundingBox();
+      assert(stamp.x+stamp.width<=button.x,'时间戳与反馈入口需要各自的空间');
+      await questionTrigger.click();
+      await page.getByRole('button',{name:'信息有误',exact:true}).waitFor();
+      await page.keyboard.press('Escape');
+    }
     console.log('320px: top/bottom positioning, keyboard, Escape, outside click and preference passed');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

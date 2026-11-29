@@ -242,6 +242,7 @@
 .journal[data-light=moon] .jr-notice {background:#554633;color:#fff3d7}
 
 .jr-card:has(.jr-feedback-trigger){position:relative}
+.jr-card:has(.jr-feedback-trigger) .jr-stamp{right:48px}
 .journal button.jr-feedback-trigger{position:absolute;top:10px;right:12px;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;line-height:1}
 .journal button.jr-feedback-trigger:hover,.journal .jr-card:has(:popover-open) .jr-feedback-trigger{background:rgb(100 115 135 / 13%)}
 .jr-feedback-panel{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(212px,calc(100vw - 16px));padding:5px;border:1px solid #2025351c;border-radius:14px;background:#fafbfd;color:#343640;box-shadow:0 8px 26px #26354821;overflow:auto;font:inherit}
