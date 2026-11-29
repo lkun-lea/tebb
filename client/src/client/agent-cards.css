@@ -1,0 +1,12 @@
+.agent-cards {display:grid;gap:12px;min-width:0;color:inherit}
+.agent-card {padding:16px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:14px;background:color-mix(in srgb,currentColor 4%,transparent);overflow-wrap:anywhere}
+.agent-card h3,.agent-card p,.agent-card dd {margin:4px 0}
+.agent-comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px}
+.agent-comparison>div {padding:10px;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:8px}
+.agent-comparison dt {font-weight:650}
+.agent-checklist,.agent-route {padding-inline-start:22px}
+.agent-checklist {list-style:square}
+.agent-route {list-style:decimal}
+.agent-card li {padding:4px 0}
+.agent-card footer {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.agent-card footer small {opacity:.8}

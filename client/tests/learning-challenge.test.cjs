@@ -90,18 +90,20 @@ test('study answers belong to the selected plan; viewing sources does not submit
     assert(b, label);
     await act(async () => b.props.onClick());
   };
-  await click('建立学习计划');
-  await click('创建 AI-Infra 学习计划');
+  assert.equal(view.toJSON().children, null);
+  board.plans = [plan]; // Product data arrived from the conversation.
+  await act(async () => { view.unmount(); });
+  await act(async () => { view = create(card('light', 'chat-one')); });
   assert(!button(view, '学习路线'));
   await click('开始挑战');
   await click('看资料');
-  assert.equal(writes.length, 1);
+  assert.equal(writes.length, 0);
   assert.equal(view.root.findByType('a').props.href, node.sources[0].url);
   await click('10 秒');
   assert(text(view.toJSON()).includes('! 待巩固'));
   await act(async () => view.update(card('dark', 'chat-two')));
   assert(text(view.toJSON()).includes('! 待巩固'));
-  assert.equal(writes.length, 2);
+  assert.equal(writes.length, 1);
   await act(async () => view.update(card('light', 'chat-three')));
   assert.equal(view.root.findByType('a').props.href, node.sources[0].url);
   await click('7 秒');

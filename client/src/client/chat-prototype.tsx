@@ -1,3 +1,4 @@
+import {AgentCards} from './agent-cards';
 import { ExecutionPlanCard } from './execution-plan-card';
 import { BriefMessage } from './brief-message';
 import type {NoteDraftPort} from './note-draft-port';
@@ -500,6 +501,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               </Meta>
             </div></article></Fragment>;
           })}
+          {backend && backend.scope !== 'collaboration' && real && !editingDraft && <AgentCards key={backend.token+conversation.id} info={backend} conversation={conversation.id} sourceTitle={conversation.title}/>}
           {cloud.cacheError && <p role="alert">{cloud.cacheError}</p>}
           {cloud.connectionError && (!localOnly && (showCloud || !!conversation.cloud_activity)) && <p role="status">{cloud.connectionError} · 将自动重连</p>}
           <div ref={end} />

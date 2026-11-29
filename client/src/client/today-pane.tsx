@@ -1,3 +1,4 @@
+import {AgentCards} from './agent-cards';
 import {createPortal} from 'react-dom';
 import {LearningChallenge} from './learning-challenge';
 import {CardPreferenceDialog} from './card-preference-dialog';
@@ -67,6 +68,7 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
   const [selected,setSelected]=useState('');
   const container=useRef<HTMLDivElement>(null);
   const viewer=useRef<JournalView>();
+  const [route,setRoute]=useState('');
   const [learningSlot,setLearningSlot]=useState<HTMLElement|null>(null);
   const handle=useRef<(a:JournalAction)=>void>(()=>{});
   handle.current=async a=>{
@@ -118,7 +120,7 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
   },[board,solo,busy,selected,info,actionError,error]);
   return <section className="journal-host">
     {!board&&<UiFeedback state={info?'loading':'unconfirmed'} title={error || (info?'正在读取今日手记…':'等待本地助手连接')}/>}
-    {info && learningSlot && board && createPortal(<LearningChallenge key={info.token} info={info}/>,learningSlot)}
+    {info && learningSlot && board && createPortal(<><AgentCards key={info.token} info={info} onPlan={setRoute}/><LearningChallenge key={info.token+route} info={info} initialPlan={route}/></>,learningSlot)}
     <div ref={container} hidden={!board}/>
     {pref&&info&&<CardPreferenceDialog initial={pref.initial} close={()=>{
       setPref(null);

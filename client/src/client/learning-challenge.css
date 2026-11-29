@@ -264,3 +264,5 @@
 .journal[data-light=moon] .jr-learning-slot .lc-summary,
 .journal[data-light=moon] .jr-learning-slot .lc[data-view="empty"] p { color: #d2d9e6; }
 @media (max-width:520px) { .journal .jr-learning-slot .lc-question { font-size: 20px; } }
+
+.journal .jr-learning-slot:empty { display: none; }

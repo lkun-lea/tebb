@@ -35,8 +35,7 @@ internal fun SharedLearningEntry(owner: String) {
 @Composable
 internal fun PairedLearningButton(owner:String,device:String?,submit:(String,JSONObject)->JSONObject) {
     var open by remember(owner,device) { mutableStateOf(false) }
-    TextButton({ open = true }) { Text("学习挑战　›") }
-    if (!open) return
+    if (device == null) return
     key(owner, device) {
         var data by remember { mutableStateOf<JSONObject?>(null) }
         var busy by remember { mutableStateOf(true) }
@@ -62,12 +61,22 @@ internal fun PairedLearningButton(owner:String,device:String?,submit:(String,JSO
             finally { busy=false }
         }
         LaunchedEffect(command, busy) {
-            if (!busy && data != null) {
+            if (!busy && (data != null || !open)) {
                 kotlinx.coroutines.delay(30000)
                 send(JSONObject().put("type","list"))
             }
         }
-        AlertDialog(shape=RoundedCornerShape(18.dp), onDismissRequest={open=false}, title={Text("学习挑战")}, text={
+        if (!open) {
+            val plans = data?.optJSONArray("plans")
+            if (plans != null && plans.length() > 0) {
+                Column {
+                    plans.objects().forEach { plan ->
+                        Text(plan.getString("title"), style = MaterialTheme.typography.subtitle1)
+                    }
+                    TextButton({ open = true }) { Text("学习挑战　›") }
+                }
+            }
+        } else AlertDialog(shape=RoundedCornerShape(18.dp), onDismissRequest={open=false}, title={Text("学习挑战")}, text={
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 if (busy) Text("等待电脑回执…")
                 if (notice.isNotBlank()) Text(notice)
