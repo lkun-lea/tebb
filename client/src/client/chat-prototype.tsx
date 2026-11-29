@@ -469,10 +469,10 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               !messageRun.artifact && !proposalTree(messageRun,runs).length && !messageRun.chain?.children.length && !!executionMessage(item,runs);
             const Meta = compact ? 'details' : Fragment;
             const previousTime = timeline[index-1]?.created;
-            const showTime = real && !standalone && item.created && (!previousTime || item.created-previousTime >= 900);
-            return item.kind === "notice" ? <p key={item.id} className="cp-system-message">{item.text}</p> : <article key={item.id} tabIndex={-1} data-message-run={item.run} className={`cp-message ${item.sender === "user" ? "cp-message-user" : ""}`}>
+            const showTime = real && !standalone && item.created && (!previousTime || item.created-previousTime >= 900 || new Date(item.created*1000).toDateString() !== new Date(previousTime*1000).toDateString());
+            return item.kind === "notice" ? <p key={item.id} className="cp-system-message">{item.text}</p> : <Fragment key={item.id}>{showTime ? <time className="cp-message-time" dateTime={new Date(item.created!*1000).toISOString()}>{new Date(item.created!*1000).toLocaleString([], {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time> : null}<article tabIndex={-1} data-message-run={item.run} className={`cp-message ${item.sender === "user" ? "cp-message-user" : ""}`}>
             {item.sender === "user" ? <span className="cp-user-avatar">你</span> : <Avatar agent={member(item.sender)} />}
-            <div className="cp-message-content">{showTime ? <time className="cp-message-time" dateTime={new Date(item.created!*1000).toISOString()}>{new Date(item.created!*1000).toLocaleString([], {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time> : null}<div className="cp-message-author"><strong>{item.sender === "user" ? "你" : member(item.sender)?.name}</strong>{real && (showCloud || cloud.turns.length > 0) && <small>{item.origin === 'cloud' ? '云端' : '本地'}</small>}{item.kind === "result" && <span className="cp-result-tag">成果</span>}</div>
+            <div className="cp-message-content"><div className="cp-message-author"><strong>{item.sender === "user" ? "你" : member(item.sender)?.name}</strong>{real && (showCloud || cloud.turns.length > 0) && <small>{item.origin === 'cloud' ? '云端' : '本地'}</small>}{item.kind === "result" && <span className="cp-result-tag">成果</span>}</div>
               {compact && <div className="cp-markdown cp-answer-bubble"><StreamText text={executionMessage(item,runs)} active={false} externalLinks={standalone} copyable={false}/></div>}
               <Meta {...(compact ? {className:'cp-message-details'} : {})}>
               {compact && <summary>回复详情</summary>}
@@ -492,7 +492,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               </section> : null}
               {item.sender!=='user' && <DraftNotice run={runs.find(r=>r.id===item.run)}/>}
               {item.note_refs?.map(ref=><p key={ref.id}>引用笔记：{ref.title}</p>)}
-              {!compact && (item.sender==='user'||runs.find(r=>r.id===item.run)?.state!=='needs_input') && (item.text || runs.find(r=>r.id===item.run)?.chain?.answer || !real) && <div className="cp-markdown"><StreamText text={executionMessage(item,runs)} active={!!item.run && runs.some(r=>r.id===item.run && runActive(r))} externalLinks={standalone} copyable={item.sender!=='user'} /></div>}
+              {!item.brief && !compact && (item.sender==='user'||runs.find(r=>r.id===item.run)?.state!=='needs_input') && (item.text || runs.find(r=>r.id===item.run)?.chain?.answer || !real) && <div className="cp-markdown"><StreamText text={executionMessage(item,runs)} active={!!item.run && runs.some(r=>r.id===item.run && runActive(r))} externalLinks={standalone} copyable={item.sender!=='user'} /></div>}
               {item.brief && <BriefMessage report={item.brief}/>}
               {real&&item.sender!=='user'&&<CalendarProposalCards info={backend} proposals={proposalTree(runs.find(run=>run.id===item.run),runs)}/>}
               {real && item.run && lastMessage.get(rootByRun.get(item.run)!)===item.id && <>
@@ -504,7 +504,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               {real && backend && backend.scope!=='collaboration' && item.sender!=='user' && item.run && runs.some(r=>r.id===item.run && r.state==='succeeded' && ['task','chat','route'].includes(r.kind || '') && (r.kind==='task'||!runs.some(child=>child.parent===r.id))) && <button className="cp-message-reference" title={currentProject?'保存到知识库并共享为本项目资料':'保存到知识库'} onClick={async()=>{try { const result=await rpc<{ok:boolean;error?:string}>(backend,'save_collaboration_note',{run_id:item.run}); if(!result.ok) throw new Error(result.error || '收藏失败'); setStorageError(currentProject?`已收藏到知识库，并加入「${currentProject.name}」项目资料。`:'已收藏到知识库的「伙伴成果」笔记，可继续作为资料使用。'); window.dispatchEvent(new Event('tebb-notebooks-changed')); } catch(error){setStorageError(String(error));} }}>{currentProject?'收藏到项目笔记':'收藏到笔记'}</button>}
               {item.kind === "result" && runs.find(run => run.id === item.run)?.artifact && <button className="cp-artifact-link" onClick={() => setArtifactId(item.run!)} title="打开完整成果文档"><span>▤</span><strong>{real ? "成果文档" : "成果文档 · 演示"}</strong><span>↗</span></button>}</div>}
               </Meta>
-            </div></article>;
+            </div></article></Fragment>;
           })}
           {cloud.cacheError && <p role="alert">{cloud.cacheError}</p>}
           {cloud.connectionError && (!localOnly && (showCloud || !!conversation.cloud_activity)) && <p role="status">{cloud.connectionError} · 将自动重连</p>}

@@ -924,7 +924,7 @@ test('主聊天从持久消息打开当期简报的原始条目', async () => {
   let view;
   await act(async()=>{view=create(React.createElement(ChatPrototype));});
   const card=view.root.findByProps({'aria-label':'简报摘要'});
-  assert.equal(card.findByType('summary').children.join(''),'查看晚报');
+  assert.equal(card.findByType('summary').children.join(''),'晚间简报 · 2026-11-29');
   assert.deepEqual(card.findAllByType('li').map(row=>row.children.join('')),brief.rows.map(row=>row.title));
   act(()=>view.unmount());
 });

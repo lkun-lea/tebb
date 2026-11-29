@@ -5,9 +5,9 @@ export type BriefSnapshot = {
 };
 
 export function BriefMessage({report}: {report: BriefSnapshot}) {
-  return <section aria-label="简报摘要">
-    <p>{report.rows[0]?.title}</p>
-    <details><summary>查看{report.slot === 'morning' ? '早报' : '晚报'}</summary>
+  return <section className="cp-brief-message" aria-label="简报摘要">
+    <p className="cp-markdown" dir="auto">{report.rows[0]?.title}</p>
+    <details><summary>{report.slot === 'morning' ? '早间简报' : '晚间简报'} · {report.date}</summary>
       <ul>{report.rows.map((row, index) => <li key={index}>{row.title}</li>)}</ul>
     </details>
   </section>;

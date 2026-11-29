@@ -1,5 +1,6 @@
 package dev.tebb.mobile
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.animateColorAsState
@@ -356,7 +357,17 @@ private fun Conversation(state: ChatUiState, select: (QuestionKey) -> Unit, defe
                 Text("›", color = Muted, fontSize = 22.sp)
             }
         }
-        items(state.messages, key = { it.id }) { message ->
+        itemsIndexed(state.messages, key = { _, row -> row.id }) { index, message ->
+            val stamp = message.createdAt
+            val previous = state.messages.getOrNull(index - 1)?.createdAt
+            if (stamp != null && (previous == null || stamp - previous >= 900_000 ||
+                    android.text.format.DateFormat.format("yyyyMMdd", stamp).toString() !=
+                        android.text.format.DateFormat.format("yyyyMMdd", previous).toString())) {
+                val label = android.text.format.DateUtils.formatDateTime(androidx.compose.ui.platform.LocalContext.current, stamp,
+                    android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME)
+                Text(label, Modifier.fillMaxWidth(), color = Muted, fontSize = 12.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             if (message.fromTebb) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (message.id == answerId) PetAnchor(48.dp, answerCenter)
@@ -365,7 +376,7 @@ private fun Conversation(state: ChatUiState, select: (QuestionKey) -> Unit, defe
                         .padding(horizontal = 16.dp, vertical = 12.dp), color = Paper, fontSize = 19.sp, lineHeight = 28.sp)
                 }
                 Text(message.sourceLabel(), color = Muted, fontSize = 12.sp)
-                return@items
+                return@itemsIndexed
             }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                 message.title?.let { Text("回复 · $it", color = Accent, fontSize = 12.sp) }

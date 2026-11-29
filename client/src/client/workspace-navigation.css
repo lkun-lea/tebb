@@ -178,3 +178,27 @@
 .sw-month-agenda h3 {margin:0 0 8px;font-size:15px}
 .sw-month-agenda button {display:flex;align-items:baseline;gap:14px;width:100%;padding:8px 0;text-align:left}
 .sw-month-agenda time,.sw-month-agenda p {font-size:13px;color:var(--wb-muted)}
+
+/* Normal desktop conversation, including short replies without a task run. */
+.tebb-core-chat .cp-message-content .cp-markdown {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(100%, 62ch);
+  padding: 10px 16px;
+  border-radius: 18px 18px 18px 6px;
+  background: hsl(var(--card) / .94);
+  font: 400 16px/1.6 var(--ui-font-sans);
+  overflow-wrap: anywhere;
+}
+.tebb-core-chat .cp-message-user .cp-message-content .cp-markdown {
+  background: hsl(var(--primary) / .12);
+  border-radius: 18px 18px 6px 18px;
+  margin-inline-start: auto;
+}
+.tebb-core-chat .cp-message-time { text-align: center; margin-block: 16px 8px; }
+.tebb-core-chat .cp-brief-message details { margin-top: 6px; width: fit-content; max-width: 100%; }
+.tebb-core-chat .cp-brief-message summary {
+  cursor: pointer; padding: 8px 12px; border-radius: 14px;
+  background: hsl(var(--card) / .94); font: inherit;
+}
+.tebb-core-chat .cp-brief-message ul { padding-inline-start: 1.5em; }
