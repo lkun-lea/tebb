@@ -11,7 +11,7 @@ import { ContextDebug } from './context-debug';
 import { DeliveryFeedback } from './delivery-feedback';
 import { TaskBudgetView } from './task-budget';
 import { pendingClarifications } from './clarification-state';
-import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { DEMO_STORAGE, RUN_LABELS, STEP_LABELS, demoReducer, initialDemo, restoreDemo, runActive,
   type DemoAgent, type DemoConversation, type DemoProject, type DemoAction, type DemoRun, type DemoState } from "./chat-prototype-state";
 import { WorkspaceRail } from "./workspace-shell";
@@ -460,12 +460,22 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
         {conversation.kind === "group" && conversation.goal && <details className="cp-goal"><summary><span>共同目标</span><span>{conversation.goal || "为这个群确定一个目标，开始协作。"}</span></summary><p>{conversation.goal || "可在伙伴侧栏中调整协作群目标。"}</p></details>}
         <div className="cp-message-list" tabIndex={-1} ref={messageList} onScroll={event=>{const el=event.currentTarget;following.current=el.scrollHeight-el.scrollTop-el.clientHeight<48;}} aria-label={real ? "协作聊天记录" : "原型聊天记录"}>
           {!messages.length && !cloud.turns.length && <div className="cp-empty-chat"><Avatar agent={member(conversation.coordinator)} /><h2>暂无消息</h2><p>直接聊天，或者将目标交给 Agent。<br />私聊与协作群分别保留各自的消息。</p><button className="cp-button" disabled={draftLocked} onClick={() => { setDraft("帮我整理这周的研究方向"); setMode("auto"); input.current?.focus(); }}>填入示例任务</button></div>}
-          {timeline.map(item => {
+          {timeline.map((item,index) => {
             const messageRun = runs.find(run => run.id === item.run);
             const progress = messageRun && runProgressText(messageRun);
+            const compact = real && !standalone && item.sender !== 'user' && messageRun &&
+              (messageRun.chain?.state || messageRun.state) === 'succeeded' && !messageRun.execution_steps?.length &&
+              !messageRun.artifact && !proposalTree(messageRun,runs).length && !messageRun.chain?.children.length && !!executionMessage(item,runs);
+            const Meta = compact ? 'details' : Fragment;
+            const previousTime = timeline[index-1]?.created;
+            const showTime = real && !standalone && item.created && (!previousTime || item.created-previousTime >= 900);
             return item.kind === "notice" ? <p key={item.id} className="cp-system-message">{item.text}</p> : <article key={item.id} tabIndex={-1} data-message-run={item.run} className={`cp-message ${item.sender === "user" ? "cp-message-user" : ""}`}>
             {item.sender === "user" ? <span className="cp-user-avatar">你</span> : <Avatar agent={member(item.sender)} />}
-            <div className="cp-message-content"><div className="cp-message-author"><strong>{item.sender === "user" ? "你" : member(item.sender)?.name}</strong>{real && (showCloud || cloud.turns.length > 0) && <small>{item.origin === 'cloud' ? '云端' : '本地'}</small>}{item.kind === "result" && <span className="cp-result-tag">成果</span>}</div>
+            <div className="cp-message-content">{showTime ? <time className="cp-message-time" dateTime={new Date(item.created!*1000).toISOString()}>{new Date(item.created!*1000).toLocaleString([], {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time> : null}<div className="cp-message-author"><strong>{item.sender === "user" ? "你" : member(item.sender)?.name}</strong>{real && (showCloud || cloud.turns.length > 0) && <small>{item.origin === 'cloud' ? '云端' : '本地'}</small>}{item.kind === "result" && <span className="cp-result-tag">成果</span>}</div>
+              {compact && <div className="cp-markdown cp-answer-bubble"><StreamText text={executionMessage(item,runs)} active={false} externalLinks={standalone} copyable={false}/></div>}
+              <Meta {...(compact ? {className:'cp-message-details'} : {})}>
+              {compact && <summary>回复详情</summary>}
+              {compact && <button type="button" className="cp-message-reference" onClick={()=>void navigator.clipboard.writeText(executionMessage(item,runs)).catch(()=>setStorageError('复制失败，请选中正文复制。'))}>复制回复</button>}
               {item.sender !== 'user' && <>{runs.find(r=>r.id===item.run)?.state==='needs_input'&&!runs.find(r=>r.id===item.run)?.question_deferred&&<ClarificationCard key={item.run+':'+runs.find(r=>r.id===item.run)?.clarification_version} run={runs.find(r=>r.id===item.run)!} busy={!!live?.busy} onAction={action=>sendAction(action)} onText={()=>void supplement(runs.find(r=>r.id===item.run)!)} />}{real && progress && progress.trim() !== executionMessage(item, runs).trim() && <p className="cp-muted">{progress}</p>}{!real&&runs.find(r=>r.id===item.run)&&<ExecutionTree run={runs.find(r=>r.id===item.run)!} runs={runs} agents={state.agents}/>}{onCalendar&&hasCalendarContext(runs.find(r=>r.id===item.run))&&<button type="button" className="cp-message-reference" onClick={onCalendar}>查看相关日程 →</button>}</>}
               {item.sender !== 'user' && messageRun?.execution_steps?.length ? <section aria-label="执行清单">
                 <strong>执行清单</strong><ol>{messageRun.execution_steps.map((step,index)=><li key={index}>
@@ -481,7 +491,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               </section> : null}
               {item.sender!=='user' && <DraftNotice run={runs.find(r=>r.id===item.run)}/>}
               {item.note_refs?.map(ref=><p key={ref.id}>引用笔记：{ref.title}</p>)}
-              {(item.sender==='user'||runs.find(r=>r.id===item.run)?.state!=='needs_input') && (item.text || runs.find(r=>r.id===item.run)?.chain?.answer || !real) && <div className="cp-markdown"><StreamText text={executionMessage(item,runs)} active={!!item.run && runs.some(r=>r.id===item.run && runActive(r))} externalLinks={standalone} copyable={item.sender!=='user'} /></div>}
+              {!compact && (item.sender==='user'||runs.find(r=>r.id===item.run)?.state!=='needs_input') && (item.text || runs.find(r=>r.id===item.run)?.chain?.answer || !real) && <div className="cp-markdown"><StreamText text={executionMessage(item,runs)} active={!!item.run && runs.some(r=>r.id===item.run && runActive(r))} externalLinks={standalone} copyable={item.sender!=='user'} /></div>}
               {real&&item.sender!=='user'&&<CalendarProposalCards info={backend} proposals={proposalTree(runs.find(run=>run.id===item.run),runs)}/>}
               {real && item.run && lastMessage.get(rootByRun.get(item.run)!)===item.id && <>
                 {Array.from(servicesByRoot.get(rootByRun.get(item.run)!)||[]).map(service=><ConnectionEntry key={service} service={service}/>)}
@@ -491,6 +501,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               {real && <small className="cp-message-usage" title="本条消息的执行模型与输入／输出 token 用量">{runs.find(r => r.id===item.run)?.model} · ↑ {runs.find(r => r.id===item.run)?.input_tokens || 0} / ↓ {runs.find(r => r.id===item.run)?.output_tokens || 0}</small>}
               {real && backend && backend.scope!=='collaboration' && item.sender!=='user' && item.run && runs.some(r=>r.id===item.run && r.state==='succeeded' && ['task','chat','route'].includes(r.kind || '') && (r.kind==='task'||!runs.some(child=>child.parent===r.id))) && <button className="cp-message-reference" title={currentProject?'保存到知识库并共享为本项目资料':'保存到知识库'} onClick={async()=>{try { const result=await rpc<{ok:boolean;error?:string}>(backend,'save_collaboration_note',{run_id:item.run}); if(!result.ok) throw new Error(result.error || '收藏失败'); setStorageError(currentProject?`已收藏到知识库，并加入「${currentProject.name}」项目资料。`:'已收藏到知识库的「伙伴成果」笔记，可继续作为资料使用。'); window.dispatchEvent(new Event('tebb-notebooks-changed')); } catch(error){setStorageError(String(error));} }}>{currentProject?'收藏到项目笔记':'收藏到笔记'}</button>}
               {item.kind === "result" && runs.find(run => run.id === item.run)?.artifact && <button className="cp-artifact-link" onClick={() => setArtifactId(item.run!)} title="打开完整成果文档"><span>▤</span><strong>{real ? "成果文档" : "成果文档 · 演示"}</strong><span>↗</span></button>}</div>}
+              </Meta>
             </div></article>;
           })}
           {cloud.cacheError && <p role="alert">{cloud.cacheError}</p>}

@@ -615,3 +615,8 @@
 @container main-area (min-width: 1120px) {
   .tebb-content-slot[data-today-open] > .tebb-core-chat { display:flex; border-inline-end:1px solid hsl(var(--border)); }
 }
+
+.cp-message-time {display:block;color:hsl(var(--muted-foreground));font-size:.75rem;margin-bottom:.4rem}
+.cp-answer-bubble {width:fit-content;max-width:100%;padding:.55rem .8rem;background:hsl(var(--foreground)/.035);border-radius:2px 12px 12px}
+.cp-message-details {margin-top:.4rem;color:inherit}
+.cp-message-details>summary {width:fit-content;cursor:pointer;color:hsl(var(--muted-foreground));font-size:.78rem}
