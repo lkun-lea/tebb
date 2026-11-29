@@ -627,3 +627,5 @@ uv run --locked python scripts/replay_tool_routing_live.py --live --memory memor
 工作区提供源码导航工具时，长文件的首次整读返回带行号的定位信息；代码理解问题可用 `workspace_search` 的 text 模式检索关键字，并用 `workspace_read_symbol` 按行读取。回执标明实际范围及续读行。
 
 本地回归可运行 `python -m unittest tests.test_tool_routing tests.test_model_tokenizer tests.test_workspace_source tests.test_usage_center`。
+
+主聊分派连接回归可运行 `python -m unittest tests.test_dispatch_connection`。隔离用例检查首次超时后的单次重试、额度耗尽、局部输出、HTTP 400 工具定义错误和 TLS 校验。真实模型核查应使用同一 Windows 身份读取当前账号的模型端点及网络策略，在临时空间发送算术和只读查询，分别核对答案、工具次数及调用状态。

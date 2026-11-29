@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from desk_companion.infrastructure.envconf import LLM_KEYS, parse_env_file, write_llm_env
-from desk_companion.models.model_network import entry_mode
+from desk_companion.models.model_network import entry_mode, request_key
 from desk_companion.models.model_validation import validate_base_url
 
 NAME = "models.json"
@@ -54,7 +54,7 @@ def require_item(model_id: str) -> dict:
     item = _find(cat, model_id)
     if item is None:
         raise RuntimeError("没有这个模型。打开设置重新选一条。")
-    return item
+    return {**item, "api_key": request_key(item["api_key"])}
 
 
 def require_active() -> dict:
@@ -64,7 +64,7 @@ def require_active() -> dict:
     item = _find(cat, cat["active"])
     if item is None:
         raise RuntimeError(f"{catalog_path()} 的 active 没有对应模型。删掉该文件后重新打开设置。")
-    return item
+    return {**item, "api_key": request_key(item["api_key"])}
 
 
 def activate(model_id: str) -> dict:

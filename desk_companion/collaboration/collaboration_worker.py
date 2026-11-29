@@ -626,8 +626,13 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         from desk_companion.collaboration.execution_steps import step_tools
         return step_tools(tools, len(request.get('execution_steps', []))) if kind == 'task' and not workspace_question else tools
 
+    received_output = False
+    dispatch_retried = False
+    dispatch_started = time.monotonic()
+
     def chat_once(current_messages,tools=None,on_delta=None):
-        nonlocal consumed
+        nonlocal consumed, received_output
+        received_output = False
         if consumed>=budget:raise PublicFailure('达到阶段模型额度，未发送新请求。')
         emit("status", "正在生成委派计划。" if kind == "plan" else "正在调用模型处理。")
         emit("llm_start", {"model": model["model"], "turn": consumed+1})
@@ -643,12 +648,16 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             emit(event,piece)
         route_text, report_text = RouteText(emit), ReportText(report_delta)
         def content_delta(piece):
+            nonlocal received_output
+            received_output |= bool(piece)
             if kind == 'plan': emit('llm_progress', True)
             elif kind == 'route':
                 emit('llm_progress',True);route_text.push(piece)
             else: emit('token', piece)
             if on_delta:on_delta(piece)
         def tool_delta(index, name, arguments):
+            nonlocal received_output
+            received_output |= bool(name or arguments)
             progress('正在整理报告，交付前将核对来源。' if name == 'submit_deliverable' else '正在准备工具调用。')
             if delivering: report_text.push(index, name, arguments)
         llm.on_tool_delta = tool_delta
@@ -690,7 +699,31 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             if messages and messages[-1]is atlas_loop.last_message:messages.pop()
         else:
             tools=prepare_turn()
-            response=chat_once(messages,tools=tools)
+            try:
+                response=chat_once(messages,tools=tools)
+            except Exception as exc:
+                if kind not in ('chat','route') or getattr(exc,'public_message',None):
+                    raise
+                from desk_companion.collaboration.dispatch_failure import classify
+                failure = classify(exc)
+                if failure is None:
+                    raise
+                reason, transient = failure
+                limits = request.get('limits', {})
+                call_seconds = limits.get('call_timeout',90)
+                remaining = limits.get('task_timeout',300) - (time.monotonic() - dispatch_started)
+                can_retry = transient and not dispatch_retried and not received_output and not getattr(exc,'partial',None) and consumed < budget
+                if can_retry and scope:
+                    root = scope.ledger.view(scope.member['id'])
+                    remaining = min(remaining,root['remaining']['time_ms']/1000)
+                    can_retry = root['status']=='active' and root['remaining']['model_calls']>0
+                stage = '主聊分派' if kind=='route' else '主聊回答'
+                if can_retry and remaining >= call_seconds:
+                    dispatch_retried = True
+                    emit('status',stage+'的模型连接暂时不可用，正在本次请求内重试。')
+                    continue
+                exc.public_message = stage+'未完成。'+reason
+                raise
         answer = response["message"]
         text = str(answer.get("content") or "").strip()
         calls = answer.get("tool_calls") or []

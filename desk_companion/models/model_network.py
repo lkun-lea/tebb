@@ -109,7 +109,31 @@ def async_model_client(timeout):
     return httpx.AsyncClient(timeout=timeout, follow_redirects=False, **_transport_options(load()))
 
 
+def request_key(value):
+    """Resolve a saved Windows-protected key only for an outgoing request."""
+    prefix = 'tebb-dpapi-v1:'
+    if not value.startswith(prefix):
+        return value
+    import base64
+    from desk_companion.accounts.account_store import WindowsAccountCipher
+    try:
+        key = WindowsAccountCipher().open(base64.b64decode(value[len(prefix):], validate=True)).decode('utf-8')
+        if not key or any(char in key for char in '\r\n'):
+            raise ValueError()
+        return key
+    except Exception:
+        raise ModelCredentialError() from None
+
+
+class ModelCredentialError(RuntimeError):
+    public_message = '模型连接未发出：当前 Windows 用户无法解开已保存的密钥，请在该账号的模型设置中重新填写。'
+
+    def __init__(self):
+        super().__init__(self.public_message)
+
+
 def openai_client(api_key, base_url, timeout=90, network_mode='inherit'):
     from openai import OpenAI
+    api_key = request_key(api_key)
     client = http_client(timeout, effective_policy(network_mode))
     return OpenAI(api_key=api_key, base_url=base_url, timeout=client.timeout, max_retries=0, http_client=client)
