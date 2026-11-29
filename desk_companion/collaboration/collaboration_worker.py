@@ -1,6 +1,7 @@
 """Bounded real model calls and optional read-only search. No shared persona/facts."""
 from datetime import datetime
 from contextlib import nullcontext
+import re
 import json
 import time
 import uuid
@@ -27,7 +28,10 @@ def revision_message(text, answer):
 
 
 def is_tool_markup(text):
-    return text.lstrip().startswith(('<tool_call>','<function='))
+    start = text.lstrip().replace('｜', '|')
+    return start.startswith(('<tool_call>','<function=')) or bool(
+        re.match(r'<\|{1,2}DSML\|{1,2}\s+(?:calls\s*>|invoke\s+name=)', start)
+    )
 
 
 def execute(request, emit, llm=None, search=None, fetch=None):
@@ -343,7 +347,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         extra['calendar_create']=create_spec(request['collab_path'])
         messages[0]['content']+='\n'+CREATE_GUIDANCE
         from desk_companion.collaboration.tebb_tools import specs as tebb_specs
-        messages[0]['content'] += '\n对适合持续使用的学习、自测、方案比较和行动跟进，主动用 agent_card_save 将实际成果交付到今日。可用资料不足先读取或说明缺口。修改已有卡先 agent_cards_list，再按原编号更新。不要把临时解释或明确只读查询持久化。已给原文并限定只用这些材料时，不要打开外部链接；引用用户提供的链接只标为用户资料。题目、答案与复习针对实际材料。保存成功后根据返回的标题、版本和内容简短告知用户可在哪里继续，避免在聊天重写整张卡或提前透露答案。用户的比较条件标为其提供的信息，区分建议与已核实的外部事实。'
+        messages[0]['content'] += '\n对适合持续使用的学习、自测、方案比较和行动跟进，主动用 agent_card_save 将实际成果交付到今日。可用资料不足先读取或说明缺口。修改已有卡先 agent_cards_list，再按原编号更新。不要把临时解释或明确只读查询持久化。已给原文并限定只用这些材料时，不要打开外部链接；引用用户提供的链接只标为用户资料。题目、答案与复习针对实际材料。保存成功后根据返回的标题、版本和内容简短告知用户可在哪里继续，避免在聊天重写整张卡或提前透露答案。用户让你推荐时，把推荐哪一项及理由写入保存卡片的 summary。只使用给出的依据，不推测未提供的场地、耗时或体验细节。简短回答可直接复用已保存的结论。'
         for spec in tebb_specs(request):extra[spec['function']['name']]=spec
     if kind=='task' and request.get('task_type')!='workspace_question' and (role.get('id')=='tebb' or (
             request.get('development_task') and (request.get('workspace')or{}).get('primary') and permissions & {'文件编辑','终端'})):

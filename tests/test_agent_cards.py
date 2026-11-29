@@ -74,6 +74,12 @@ class AgentCardsTest(unittest.TestCase):
         with self.assertRaises(ValueError):cards.save(self.state,self.run,new,'unsafe')
         self.assertEqual(len(learning.workspace(self.state)['plans'][0]['attempts']),1)
 
+    def test_provider_textual_calls_cannot_become_a_final_card_receipt(self):
+        from desk_companion.collaboration.collaboration_worker import is_tool_markup
+        self.assertTrue(is_tool_markup(' <｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name="agent_cards_list">'))
+        self.assertFalse(is_tool_markup('已存入今日。'))
+        self.assertFalse(is_tool_markup('示例：<｜｜DSML｜｜ calls>'))
+
     def test_model_schema_excludes_authority_and_displays_basis(self):
         definitions=specs(dict(task_id='server-task'),lambda name,args:args)
         save=next(x for x in definitions if x['function']['name']=='agent_card_save')
