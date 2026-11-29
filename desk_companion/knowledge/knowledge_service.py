@@ -58,7 +58,7 @@ class KnowledgeService:
 
     def material_operation(self, payload):
         from desk_companion.knowledge.material_service import operation
-        if isinstance(payload, dict) and payload.get('action', 'list') in {'list', 'cancel', 'read_version', 'retrieve'}:
+        if isinstance(payload, dict) and payload.get('action', 'list') in {'wiki_list','wiki_search','wiki_label','wiki_pause','wiki_resume','wiki_refresh','list', 'cancel', 'read_version', 'retrieve'}:
             try:
                 return operation(payload)
             except (knowledge.KnowledgeChangeError, MaterialChangeError) as exc:

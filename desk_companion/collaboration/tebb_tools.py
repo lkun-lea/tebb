@@ -46,6 +46,7 @@ def specs(request):
              dict(service=service),['service'],lambda args:product('connection_status',args)),
         spec('connection_authorize','用户明确要求连接外部服务时，发起飞书授权，或返回对应平台的人机授权入口与操作。取得最终状态前不得宣称授权成功。',
              dict(service=service),['service'],lambda args:product('connection_authorize',args),False),
+        spec('wiki_source_search', '在当前账号自动同步的飞书知识空间中按原文词句检索，可按空间 ID 或本地关联任务筛选。返回文档片段和稳定节点标识。',dict(query=string,space_id=string,task=string),['query'],lambda args:product('wiki_source_search',args)),
         spec('work_item_query', '读取当前项目（未选项目时为未归属）的事项状态。可按标题、事项ID或原操作编号查，最多50项。重名先确认。回执为空表示结果仍待核对。',
              dict(query=string,item_id=string,request_id=string),[],lambda args:work_item('work_item_query',args)),
         spec('work_item_move', '用户明确要求时修改一件事项的状态。先用 work_item_query 获取唯一ID和当前版本。版本冲突先读最新状态，结果未知按原编号核对，勿重放。待办=todo、进行中=doing、待验收=review、已完成=done。',

@@ -18,6 +18,9 @@ def execute(host,run_id,tool,args):
             project_id=run.get('workspace',{}).get('project_id','')
         args=copy.deepcopy(args)
         call_id=str(args.pop('_call_id',''))
+        if tool=='wiki_source_search':
+            from desk_companion.knowledge.wiki_sources import operation
+            return operation({**args,'action':'wiki_search'})
         if tool=='connection_status':
             return host.bridge.connection_status(args['service'])
         if tool=='connection_authorize':

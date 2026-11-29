@@ -152,7 +152,7 @@ def feishu_login_start() -> dict:
         _login_error = ""
     try:
         raw = _run_lark(
-            ["auth", "login", "--domain", "calendar,task,docs", "--no-wait", "--json"]
+            ["auth", "login", "--domain", "calendar,task,docs", "--scope", "wiki:space:retrieve wiki:node:retrieve", "--no-wait", "--json"]
         )
         try:
             env = json.loads(_first_json(raw))

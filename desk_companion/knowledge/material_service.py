@@ -82,6 +82,9 @@ def operation(payload):
     if not isinstance(payload, dict):
         raise ValueError('资料操作参数无效')
     action = payload.get('action', 'list'); project_id = payload.get('project_id', '')
+    if action in ("wiki_list","wiki_search","wiki_label","wiki_pause","wiki_resume","wiki_refresh"):
+        from desk_companion.knowledge.wiki_sources import operation as wiki_operation
+        return wiki_operation(payload)
     if not isinstance(action, str) or action not in {'list', 'retrieve', 'register', 'cancel', 'rebind', 'remove_index', 'read_version', 'check', 'refresh', 'read_current'}:
         raise ValueError('不支持的资料操作')
     sources.scope(project_id)

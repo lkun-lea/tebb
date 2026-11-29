@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { rpc, type BackendInfo } from './api';
 
+import { WikiSources } from './wiki-sources';
+
 type Source = { id: string; doc_id: string; title: string; locator?: string; kind?: string; revision?: string;
   project_id: string; freshness: string; indexed: boolean; index_version?: string; observed_version?: string;
   checked_at?: number; indexed_at?: string; error?: string; legacy?: boolean;
@@ -94,6 +96,7 @@ export function MaterialsPane({ info, debug, onIndexed }: { info: BackendInfo | 
     finally { setPaging(false); }
   }
   return <section aria-label="资料工作区" className="my-5 space-y-3 rounded-lg border border-border p-4">
+    {info && !debug && <WikiSources key={info.port+info.token} info={info} />}
     <header className="flex flex-wrap items-center gap-3"><h2 className="font-semibold">资料工作区</h2>
       <label className="text-xs">范围 <select aria-label="资料范围" className="rounded border border-border bg-card p-1" disabled={!!busy} value={scope} onChange={e => setScope(e.target.value)}><option value="">全局资料（兼容历史）</option>{page?.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <button type="button" className="desk-btn" onClick={() => void load()}>重新读取状态</button>

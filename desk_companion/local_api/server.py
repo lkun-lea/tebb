@@ -471,7 +471,8 @@ async def scheduled_jobs(host, shutdown, pairing=None):
                 logging.getLogger(__name__).warning('后台定时扫描未完成：%s',type(exc).__name__)
             try:await asyncio.wait_for(shutdown.wait(),5)
             except asyncio.TimeoutError:pass
-    actions = [host.automation.tick, host.calendar_reminders.tick, host.personalization.tick]
+    from desk_companion.knowledge.wiki_sources import tick as wiki_tick
+    actions = [lambda: wiki_tick(cancelled=shutdown.is_set), host.automation.tick, host.calendar_reminders.tick, host.personalization.tick]
     if pairing is not None:
         actions.extend([pairing.restore, pairing.relay_tick])
     await asyncio.gather(*(periodic(action) for action in actions))
