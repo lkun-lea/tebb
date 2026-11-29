@@ -140,6 +140,7 @@ class TodayJournal {
       if (!['comparison','checklist'].includes(product.kind) || !Array.isArray(product.items)) continue;
       const panel = card(product.kind === 'comparison' ? '比较' : '清单',product.title,null);
       panel.dataset.cardId = product.id;
+      panel.dataset.revision = String(product.revision);
       make(panel,'p','jr-card-summary',product.summary);
       const rows = make(panel,product.kind === 'comparison' ? 'dl' : 'ul',product.kind === 'comparison' ? 'jr-comparison' : 'jr-checklist');
       for (const item of product.items) {
@@ -152,7 +153,8 @@ class TodayJournal {
           if (item.status) make(row,'small','',({pending:'待处理',running:'进行中',success:'已完成',failed:'失败'})[item.status] || item.status);
         }
       }
-      make(panel,'small','',`来源会话 ${product.conversation} · 卡片 ${product.id.slice(-8)} · 版本 ${product.revision}`);
+      const source = product.conversation_title ? `来自「${product.conversation_title}」` : '来自共享对话';
+      make(panel,'small','',`${source} · ${product.revision > 1 ? '已更新' : '已保存'}`);
     }
 
     if (data.notice) make(content,'p','jr-notice',data.notice).setAttribute('role','status');

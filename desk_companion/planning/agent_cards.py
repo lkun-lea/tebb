@@ -19,7 +19,9 @@ def workspace(state, conversation=None):
             if conversation is None or c['conversation'] == conversation)
     cards = copy.deepcopy(sorted(rows, key=lambda c: c['updated_at'], reverse=True))
     runs = {r['id']: r for r in state.get('runs', [])}
+    titles = {chat['id']: chat.get('title') for chat in state.get('conversations', [])}
     for card in cards:
+        card['conversation_title'] = titles.get(card['conversation']) or ''
         card['updated_at'] = datetime.fromtimestamp(card['updated_at'], timezone.utc).isoformat()
         for item in card['items']:
             if 'step_number' not in item:
