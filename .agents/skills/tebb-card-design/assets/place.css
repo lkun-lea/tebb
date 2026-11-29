@@ -126,3 +126,11 @@ article{padding:17px 14px;
 .place{min-width:0;
   overflow-wrap:anywhere}
 .meta,.time{flex-wrap:wrap}
+@media(min-width:621px){
+  .place,.copy{display:grid;
+    grid-template-rows:subgrid;
+    row-gap:0}
+  .place{grid-row:span 3}
+  .copy{grid-row:span 2}
+  .meta{align-items:baseline}
+}
