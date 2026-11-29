@@ -272,6 +272,13 @@ class WorkflowService:
     def _operation(self, operation, payload):
         if not isinstance(payload, dict):
             raise ValueError('工作流参数须为对象。')
+        if operation == 'workflow_bind_wiki_target':
+            from desk_companion.automation.workflow_nodes import resolve_wiki_target
+            from desk_companion.integrations.feishu.wiki_connection import wiki_url
+            url = wiki_url(payload['parent_url'])
+            node, fingerprint = resolve_wiki_target(url)
+            return dict(title=node.get('title', ''), space_id=node['space_id'],
+                        config=dict(parent_token=url, wiki_target=fingerprint))
         if operation == 'catalog':
             from desk_companion.automation.workflow_capabilities import listing
             return dict(nodes=[dict(kind=k, label=v[0], defaults=v[1], outputs=v[2], writes=k in WRITES) for k, v in KINDS.items()],capabilities=listing(self.store))

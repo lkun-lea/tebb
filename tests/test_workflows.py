@@ -334,6 +334,48 @@ class WorkflowAdapterTests(unittest.TestCase):
             self.assertEqual(cli.call_args_list[1].args[1][-2:], ['--parent-token', 'parent'])
             self.assertEqual(cli.call_args_list[2].args[1][-4:], ['--node-token', 'child', '--obj-type', 'docx'])
 
+    def test_explicit_wiki_target_survives_default_change_but_not_identity_or_node_drift(self):
+        url = 'https://tenant.feishu.cn/wiki/parent'
+        identity = dict(app_id='app', brand='feishu', open_id='person')
+        parent = dict(node_token='parent', obj_token='doc', obj_type='docx', space_id='space')
+        meta = dict(metas=[dict(doc_token='doc', url='https://tenant.feishu.cn/docx/doc')])
+        def lookup(_config, args):
+            return parent if args[0] == 'wiki' else meta
+
+        with patch('desk_companion.integrations.feishu.feishu_auth.verified_user_identity', return_value=identity), \
+                patch('desk_companion.integrations.feishu.wiki_connection.load_settings', side_effect=AssertionError), \
+                patch.object(workflow_nodes, 'cli', side_effect=lookup):
+            _, pin = workflow_nodes.resolve_wiki_target(url)
+            config = dict(parent_token=url, wiki_target=pin)
+            self.assertEqual(workflow_nodes._wiki_parent(config), parent)
+            for obj, key in [(identity, 'open_id'), (parent, 'space_id'), (parent, 'obj_token')]:
+                with self.subTest(key=key), patch.dict(obj, {key:'changed'}), self.assertRaises(workflow_nodes.WriteRejected):
+                    workflow_nodes._wiki_parent(config)
+            with patch.dict(parent, node_type='shortcut'), self.assertRaises(workflow_nodes.WriteRejected):
+                workflow_nodes._wiki_parent(config)
+            with self.assertRaises(workflow_nodes.WriteRejected):
+                workflow_nodes._wiki_parent({**config, 'profile':'other'})
+
+    def test_self_receipt_with_app_sender_metadata_checks_the_peer_conversation(self):
+        config = dict(chat_id='ou_self', text='课程链接')
+        identity = dict(open_id='ou_self', app_id='cli_app')
+        original = dict(message_id='om_lesson', chat_id='oc_peer', msg_type='text',
+                        content='课程链接\n\n自动化回执：key',
+                        sender=dict(id='cli_app', id_type='app_id', open_bot_id='ou_bot'))
+        peer = dict(message_id='om_latest', chat_id='oc_peer')
+        with patch.object(workflow_nodes, '_self_recipient', return_value=identity):
+            for expected_chat in ['oc_peer', 'oc_group']:
+                with self.subTest(chat=expected_chat), patch.dict(original, chat_id=expected_chat), patch.object(
+                    workflow_nodes, 'cli', side_effect=[{}, dict(messages=[original]), dict(messages=[peer]),
+                                                       dict(messages=[peer, original])]) as cli:
+                    if expected_chat == 'oc_peer':
+                        result = workflow_nodes.reconcile('message', config, 'key', 'om_lesson')
+                        self.assertEqual(result['message_id'], 'om_lesson')
+                    else:
+                        with self.assertRaisesRegex(ValueError, '私聊'):
+                            workflow_nodes.reconcile('message', config, 'key', 'om_lesson')
+                    self.assertIn('ou_bot', cli.call_args_list[2].args[1])
+
     def test_wiki_foreign_parent_and_unconfirmed_child_do_not_pass(self):
         url = 'https://tenant.feishu.cn/wiki/parent'
         config = dict(parent_token=url, profile='')

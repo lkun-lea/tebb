@@ -79,8 +79,39 @@ def _self_recipient(config):
     return identity
 
 
+def resolve_wiki_target(parent_url):
+    """Read the exact user-selected node without changing account-wide wiki settings."""
+    import hashlib
+    from urllib.parse import urlsplit
+    from desk_companion.integrations.feishu.feishu_auth import verified_user_identity
+    from desk_companion.integrations.feishu.wiki_connection import wiki_url
+
+    url = wiki_url(parent_url)
+    who = verified_user_identity()
+    node = cli({}, ['wiki', '+node-get', '--node-token', url])
+    if (node.get('node_token') != url.rsplit('/', 1)[-1] or node.get('node_type') == 'shortcut'
+            or not node.get('space_id') or not node.get('obj_token') or node.get('obj_type') != 'docx'):
+        raise WriteRejected('所选知识库父页面须为可读取的原始飞书文档节点。')
+    docs = [{'doc_token': node['obj_token'], 'doc_type': 'docx'}]
+    meta = cli({}, ['drive', 'metas', 'batch_query', '--data',
+                    json.dumps(dict(request_docs=docs, with_url=True))]).get('metas', [])
+    if (len(meta) != 1 or meta[0].get('doc_token') != node['obj_token']
+            or urlsplit(meta[0].get('url', '')).hostname != urlsplit(url).hostname):
+        raise WriteRejected('所选页面与当前账户读回的文档域名不一致。')
+    stable = [who['app_id'], who['brand'], who['open_id'], url, node['space_id'], node['obj_token']]
+    fingerprint = hashlib.sha256(json.dumps(stable).encode()).hexdigest()
+    return node, fingerprint
+
+
 def _wiki_parent(config):
     target = config.get('parent_token', '')
+    if config.get('wiki_target'):
+        if config.get('profile'):
+            raise WriteRejected('任务知识库目标须使用已核实的当前飞书账户。')
+        node, fingerprint = resolve_wiki_target(target)
+        if fingerprint != config['wiki_target']:
+            raise WriteRejected('任务绑定的飞书身份、空间或索引已经变化，请重新选择并确认。')
+        return node
     if '://' not in target:
         return None
     from urllib.parse import urlsplit
@@ -289,6 +320,13 @@ def reconcile(kind, config, receipt_key, remote_id=''):
             # Read as the recipient in their conversation with this bot. A copied marker in a group is insufficient.
             info = cli(config, ['api', 'GET', '/open-apis/bot/v3/info/'], bot=True)
             bot_id = (info.get('bot') or {}).get('open_id')
+            if not bot_id:
+                original_page = cli(config, ['im', '+messages-mget', '--message-ids', remote_id,
+                                             '--no-reactions', '--format', 'json'])
+                sender = next((row.get('sender') or {} for row in original_page.get('messages', [])
+                               if isinstance(row, dict) and row.get('message_id') == remote_id), {})
+                if sender.get('id') == recipient['app_id'] and sender.get('id_type') == 'app_id':
+                    bot_id = sender.get('open_bot_id')
             if not isinstance(bot_id, str) or not bot_id.startswith('ou_'):
                 raise ValueError('未能核实发件机器人，请保留原回执。')
             page = cli(config, ['im', '+chat-messages-list', '--user-id', bot_id, '--order', 'desc', '--page-size', '1', '--no-reactions'])

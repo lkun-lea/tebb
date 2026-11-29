@@ -50,8 +50,14 @@ def validate(graph):
         if not isinstance(ident, str) or not IDENT.fullmatch(ident) or ident in by_id or kind not in KINDS:
             raise ValueError('节点编号须唯一，且节点类型须来自能力目录。')
         defaults = KINDS[kind][1]
-        if not isinstance(config, dict) or set(config) - set(defaults):
+        optional = {'wiki_target'} if kind == 'document' else set()
+        if not isinstance(config, dict) or set(config) - set(defaults) - optional:
             raise ValueError(f'{ident} 含未知配置。')
+        if 'wiki_target' in config and (not isinstance(config['wiki_target'], str)
+                or not re.fullmatch(r'[0-9a-f]{64}', config['wiki_target'])
+                or not isinstance(config.get('parent_token'), str)
+                or not config['parent_token'].startswith('https://') or config.get('profile')):
+            raise ValueError('任务知识库绑定须指向固定父页面和当前飞书账户。')
         config = {**copy.deepcopy(defaults), **copy.deepcopy(config)}
         for key, default in defaults.items():
             if type(config[key]) is not type(default):

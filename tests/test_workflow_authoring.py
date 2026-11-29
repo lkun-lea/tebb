@@ -157,6 +157,15 @@ class AuthoringTests(unittest.TestCase):
             with self.assertRaises(ValueError):author(host,run['id'],'workflow_save',payload,'call-1','old-stage')
             first=author(host,run['id'],'workflow_save',payload,'call-1',task_id)
             self.assertEqual(author(host,run['id'],'workflow_save',payload,'call-1',task_id),first)
+            url = 'https://tenant.feishu.cn/wiki/index'
+            archive = dict(name='课程归档', graph=graph(node('trigger','trigger'),
+                node('lesson','document', title='课程', content='资料', parent_token=url)))
+            with patch('desk_companion.automation.workflow_nodes.resolve_wiki_target',
+                       return_value=(dict(title='课程索引',space_id='space'),'a'*64)):
+                saved = author(host,run['id'],'workflow_save',archive,'archive-call',task_id)
+                self.assertTrue(saved['ok'], saved.get('error'))
+                self.assertEqual(saved['definition']['graph']['nodes'][1]['config']['wiki_target'], 'a'*64)
+                self.assertEqual(author(host,run['id'],'workflow_save',archive,'archive-call',task_id), saved)
             with self.assertRaises(ValueError):author(host,run['id'],'start',{},'call-1',task_id)
             work.items[task_id]['state']='cancelled'
             with self.assertRaises(ValueError):author(host,run['id'],'workflow_save',payload,'call-2',task_id)
