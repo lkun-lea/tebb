@@ -33,6 +33,15 @@ def workspace(state, conversation=None):
     return {'cards': cards}
 
 
+def routing_context(state, run):
+    if run['agent'] != 'tebb' or run.get('parent'):
+        return []
+    visible = workspace(state, run['conversation'])
+    return [dict(id=c['id'], revision=c['revision'], title=c['title'], kind=c['kind'],
+                 items=[dict(id=i['id'],label=i['label'],detail=i['detail'][:160]) for i in c['items']])
+            for c in visible['cards'] if c['kind'] != 'learning_route' or run.get('learning_plan_ids') is None or c.get('plan_id') in run['learning_plan_ids']][:4]
+
+
 def shared_workspace(state, allowed):
     # Learning definitions and attempts have their own per-plan grant.
     live = {chat['id'] for chat in state.get('conversations', [])}
@@ -69,6 +78,13 @@ def save(state, run, payload, call_id):
         raise ValueError('只有学习卡支持题目定义')
     if kind not in KINDS or not call_id:
         raise ValueError('卡种或调用编号无效')
+    target = run.get('card_revision_target')
+    if target:
+        if payload.get('card_id', target['id']) != target['id']:
+            raise ValueError('本轮只允许修订路由已确认的当前会话卡片')
+        if payload.get('revision', target['revision']) != target['revision']:
+            raise ValueError('修订所依据的卡片版本已变化')
+        payload = {**payload, 'card_id': target['id'], 'revision': target['revision']}
     card_id = payload.get('card_id') or uuid5(NAMESPACE_URL, f"tebb/card/{run['id']}/{kind}").hex
     cards = state.setdefault('agent_cards', {})
     old = cards.get(card_id)

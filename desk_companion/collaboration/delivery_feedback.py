@@ -56,4 +56,10 @@ def assess(request,text,sources,delivery,receipts,*,goal=None):
     checks.extend(handoff_checks(receipts,request.get('task_id','')))
     # Recheck shape after citation compilation; keys/types must stay intact.
     if structured:checks=feedback.check_output(text,goal,declared)+[c for c in checks if c['dimension']not in {'format','schema'}]
+    if target := request.get('card_revision_target'):
+        saved = any(r['tool']=='agent_card_save' and r['result'].get('ok') is True
+                    and r['result'].get('card_id')==target['id']
+                    and r['result'].get('revision',0)>target['revision'] for r in receipts)
+        checks.append(feedback.check('retained_card_revision','artifact','pass' if saved else 'fail',
+                      '已收到原卡的保存回执。' if saved else '当前更正需要原卡的真实保存回执。'))
     return text,checks,audit

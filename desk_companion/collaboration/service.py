@@ -1168,6 +1168,11 @@ class Collaboration:
                         execution_steps=(parent or run).get('execution_steps', []), plan_revision=run.get('plan_revision', 0),
                         source_topics=run.get('source_topics',[]),dependencies=dependencies(run),execution_runtime=run.get('execution_runtime','legacy'),
                         source_evidence=run.get("source_evidence",[]),evidence=run.get("evidence",[]),handoffs=run.get('handoffs',[]))
+                    if run['kind'] == 'route' or run.get('card_revision_target'):
+                        from desk_companion.planning.agent_cards import routing_context
+                        request['card_context'] = routing_context(state, run)
+                        if run.get('card_revision_target'):
+                            request['card_revision_target'] = run['card_revision_target']
                     if run.get('reconcile_interrupted'):
                         request['reconcile_interrupted'] = True
                         observed = []
@@ -1319,6 +1324,11 @@ class Collaboration:
                         run['execution_steps'] = decision['steps']
                         run['plan_published_at'] = time.time()
                         run['plan_revision'] = run['applied']
+                    if target_id := decision.get('card_revision_id'):
+                        card = state.get('agent_cards', {}).get(target_id)
+                        if not card or card['conversation'] != run['conversation'] or run['agent'] != 'tebb':
+                            self._finish(state,run,'failed','目标卡片已变化，未执行修改。');continue
+                        run['card_revision_target'] = dict(id=target_id, revision=decision['card_revision_version'])
                     run['requires_charts']=decision.get('requires_charts',False)
                     advance(run,'plan' if delegate else 'task',status='目标明确，准备职责分工' if delegate else '目标明确，直接执行',preserve_answer=True)
                     authors = run.get('implementers', [])

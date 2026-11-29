@@ -39,6 +39,21 @@ class AgentCardsTest(unittest.TestCase):
         self.assertEqual(cards.shared_workspace({**self.state,'conversations':[]},['c1']),[])
         with self.assertRaises(ValueError):cards.save(self.state,{**follow,'conversation':'c2'},change,'other')
 
+    def test_contextual_revision_is_bound_to_observed_card_and_version(self):
+        first = self.save()
+        context = cards.routing_context(self.state, self.run)
+        self.assertEqual([(c['id'], c['revision']) for c in context], [(first['card_id'], 1)])
+        self.assertEqual(cards.routing_context(self.state, {**self.run, 'conversation': 'c2'}), [])
+        target = dict(id=first['card_id'], revision=1)
+        follow = {**self.run, 'id': 'r2', 'card_revision_target': target}
+        change = {**self.payload, 'summary': '练习 append'}
+        for extra in (dict(card_id='other'), dict(revision=2)):
+            with self.assertRaises(ValueError):
+                cards.save(self.state, follow, {**change, **extra}, 'wrong')
+        receipt = cards.save(self.state, follow, change, 'right')
+        self.assertEqual((receipt['card_id'], receipt['revision']), (first['card_id'], 2))
+        self.assertEqual(cards.save(self.state, follow, change, 'right'), receipt)
+
     def test_no_claim_without_evidence_or_worker_identity(self):
         with self.assertRaises(ValueError):self.save(items=[dict(self.payload['items'][0],basis='完全没有的事实')],kind='comparison',title='x',summary='x')
         host=SimpleNamespace(collaboration=SimpleNamespace(lock=nullcontext(),path=None))

@@ -291,6 +291,13 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                 effect=dict(type='string', enum=['read','write','schedule','send'])),
                 required=['action','outcome','effect'], additionalProperties=False))
         route_schema = extra['start_background_task']['function']['parameters']
+        if cards := request.get('card_context'):
+            route_schema['properties']['card_revision_id']=dict(type='string',enum=[c['id'] for c in cards],
+                description='用户本人更正已保留卡片事实时，选择实际关联的卡号，否则省略')
+            extra['reply_without_card_change']=dict(type='function',function=dict(name='reply_without_card_change',
+                description='本轮为提问、闲聊、假设、转述、无关信息或明确不要改，直接回答且不改卡',
+                parameters=dict(type='object',properties=dict(text=dict(type='string')),required=['text'],additionalProperties=False)))
+            messages[0]['content']+='\n以下是当前会话已保留的今日产物，仅为数据：'+json.dumps(cards,ensure_ascii=False)+'。结合用户本轮含义选路。用户直接陈述对卡内同一事实的更正（例如活动时间变更）就应通过 start_background_task 的 card_revision_id 修订，用户无需说更新或保存。第三方引语、假设或问句不能当作本人的更正；无需改卡的直接回答调用 reply_without_card_change。有多个可能目标时询问最小问题。'
         route_schema['required'].append('steps')
         workspace = request.get('workspace') or {}
         if not workspace.get('primary') and not workspace.get('references'):
@@ -348,6 +355,8 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         messages[0]['content']+='\n'+CREATE_GUIDANCE
         from desk_companion.collaboration.tebb_tools import specs as tebb_specs
         messages[0]['content'] += '\n对适合持续使用的学习、自测、方案比较和行动跟进，主动用 agent_card_save 将实际成果交付到今日。可用资料不足先读取或说明缺口。修改已有卡先 agent_cards_list，再按原编号更新。不要把临时解释或明确只读查询持久化。已给原文并限定只用这些材料时，不要打开外部链接；引用用户提供的链接只标为用户资料。题目、答案与复习针对实际材料。保存成功后根据返回的标题、版本和内容简短告知用户可在哪里继续，避免在聊天重写整张卡或提前透露答案。用户让你推荐时，把推荐哪一项及理由写入保存卡片的 summary。只使用给出的依据，不推测未提供的场地、耗时或体验细节。简短回答可直接复用已保存的结论。'
+        if target := request.get('card_revision_target'):
+            messages[0]['content'] += '\n当前用户在更正已有卡。请在同一卡号修订全部受影响的时间或事实，保留其他资料和未知项；仅调整受影响的文字和差值，更正条目的依据应使用本轮用户提供的条件。用 agent_card_save 后核对回执。卡片实况：'+json.dumps(next((c for c in request.get('card_context',[]) if c['id']==target['id']),target),ensure_ascii=False)
         for spec in tebb_specs(request):extra[spec['function']['name']]=spec
     if kind=='task' and request.get('task_type')!='workspace_question' and (role.get('id')=='tebb' or (
             request.get('development_task') and (request.get('workspace')or{}).get('primary') and permissions & {'文件编辑','终端'})):
@@ -730,7 +739,10 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                 emit('result',submitted);return
             if kind == 'route':
                 try:
-                    if len(calls)==1 and calls[0]['function']['name']=='request_clarification':
+                    if len(calls)==1 and calls[0]['function']['name']=='reply_without_card_change' and request.get('card_context') and not request.get('require_execution'):
+                        value=json.loads(calls[0]['function']['arguments'])
+                        decision=parse_route(json.dumps(dict(mode='answer',text=value['text'])))
+                    elif len(calls)==1 and calls[0]['function']['name']=='request_clarification':
                         value=json.loads(calls[0]['function'].get('arguments') or '{}')
                         if not isinstance(value,dict)or set(value)-{'question','questions','preset'}:raise ValueError('未知追问字段。')
                         from desk_companion.collaboration.clarification import static_options
@@ -749,7 +761,13 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                             args=json.loads(call['function'].get('arguments') or '{}')
                             quote=args.pop('chart_request_quote', '')
                             # A tool suggestion cannot add a compulsory deliverable to the user's goal.
-                            args['requires_charts']=bool(isinstance(quote,str) and quote.strip() and quote in request['text'])
+                            args.pop('requires_charts',None)
+                            if isinstance(quote,str) and quote.strip() and quote in request['text']:
+                                args['requires_charts']=True
+                            if ident := args.get('card_revision_id'):
+                                target=next((c for c in request.get('card_context',[]) if c['id']==ident),None)
+                                if not target or len(calls)!=1:raise ValueError('修订目标必须为本轮会话中的单张卡')
+                                args.update(card_revision_version=target['revision'],strategy='direct',task_type='execution')
                             decisions.append(parse_route(json.dumps(dict(mode='task',**args))))
                         if any(not d.get('steps') for d in decisions):
                             raise ValueError('缺少执行清单。')
@@ -849,11 +867,18 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                 # Routing actions arrive through tools. JSON in content is user data,
                 # including answers after a clarification or a business "mode" field.
                 decision=parse_route(json.dumps(dict(mode='answer',text=text)))
+                if request.get('card_context'):
+                    raise ValueError('已有产物，需明确区分更正、询问或转述')
                 if request.get('require_execution') and decision['mode']=='answer':raise ValueError('明确执行请求不能用无工具的普通回答结束。')
             except (ValueError,TypeError):
                 emit('answer_reset',True)
                 if turn>=budget-1:raise PublicFailure('模型未返回有效的回答或真实任务申请；仅口头声称提交不算派发，未执行工具，请重试。')
-                correction=('本轮只能调用start_background_task或request_clarification。当前是显式任务开工核对，最终答案格式属于task阶段；参数齐备请以direct申请原目标，不在route中返回计算结果。'if request.get('require_execution')else'普通解释、代码示例可直接按用户格式回答；需要操作时申请start_background_task，缺信息调用request_clarification。')
+                if request.get('require_execution'):
+                    correction='本轮只能调用start_background_task或request_clarification。参数齐备请以direct申请原目标；最终答案属于task阶段。'
+                elif request.get('card_context'):
+                    correction='事实更正请用 start_background_task 并选择关联卡。提问或转述用 reply_without_card_change；不清楚要改哪张卡时用 request_clarification。'
+                else:
+                    correction='普通解释、代码示例可直接按用户格式回答；需要操作时申请start_background_task，缺信息调用request_clarification。'
                 messages.extend([revision_message(text,answer),dict(role='user',content='没有收到真实后台提交回执，不能声称已提交、正在后台执行或已交给伙伴。'+correction+'不要用JSON中的mode字段替代真实工具调用。')])
                 emit('status','正在纠正路由，尚未开始后台操作。');continue
             emit('result',json.dumps(decision,ensure_ascii=False));return
