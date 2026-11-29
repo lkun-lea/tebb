@@ -107,7 +107,8 @@ function EmbeddedSettings(props: NonNullable<Parameters<typeof import('./setting
   </Suspense>;
 }
 const TodayPane = lazy(() => import('./today-pane').then(module => ({default:module.TodayPane})));
-type Pane = "today" | "work" | "chat" | "board" | "automation" | "collaboration";
+const MemoryHome = lazy(() => import("./memory-home").then(m => ({default:m.MemoryHome})));
+type Pane = "memory" | "today" | "work" | "chat" | "board" | "automation" | "collaboration";
 
 const debugKind = debugPane();
 const boardDebug = debugKind === "board" || debugKind === "feishu" || debugKind === "automation" || debugKind === "video";
@@ -1488,6 +1489,7 @@ export function App() {
     <RailButton icon="calendar" label="日程" active={pane === "board"} onClick={() => navigateWorkspace(()=>void openBoard())} />
     <RailButton icon="notes" label="笔记" active={pane === "chat" && (chatFace === "notebooks" || chatFace === "thread" && !!noteSessionId)} onClick={() => navigateWorkspace(()=>void openNotes())} />
     <RailButton icon="knowledge" label="知识库" active={pane === "chat" && chatFace === "knowledge"} onClick={() => navigateWorkspace(()=>void openKnowledge())} />
+    <RailButton icon="notes" label="记忆" active={pane === "memory"} onClick={() => navigateWorkspace(()=>setPane("memory"))} />
     <RailButton icon="automation" label="自动化" active={pane === "automation"} onClick={() => navigateWorkspace(()=>setPane("automation"))} />
     <button className="compact-chat" onClick={()=>navigateWorkspace(()=>setPane("collaboration"))}>主聊</button>
   </nav>;
@@ -1543,7 +1545,7 @@ export function App() {
             <WindowTitleBar>{workspaceNavigation}</WindowTitleBar>
 
         <PageStack active={coreChat ? "today" : pane === "chat" ? chatFace : pane}>
-          {pane === "today" || coreChat ? <section className="today-workspace" aria-label="今日">
+          {pane === "memory" ? <Suspense fallback={<LoadingText text="正在读取记忆…"/>}><MemoryHome key={info?.token} info={info} onAccount={()=>openSettings("account")}/></Suspense> : pane === "today" || coreChat ? <section className="today-workspace" aria-label="今日">
             <Suspense fallback={<LoadingText text="正在打开今日…"/>}><TodayPane info={info} onOpen={async (conversation,run)=>{
               if (!info) throw Error('本地助手尚未连接。');
               const result = await rpc<{state?:{selected:string}}>(info,'collaboration_action',{action:{type:'select',id:conversation,conversation,request_id:crypto.randomUUID()}});

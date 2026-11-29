@@ -1,0 +1,17 @@
+.memory-home{flex:1;min-width:0;overflow:auto;color:hsl(var(--foreground));background:linear-gradient(156deg,#b7d8ec,#e5e9ed 53%,#f5e5d8);--mh-card:rgba(255,255,255,.82);--mh-soft:#e3edf3;--mh-sub:#40566a}
+.dark .memory-home{background:linear-gradient(155deg,#111b32,#27334d 68%,#35425b);--mh-card:#29354df0;--mh-soft:#394b67;--mh-sub:#c0cde0}
+.mh-content{width:min(100%,760px);box-sizing:border-box;margin:auto;padding:28px clamp(16px,4vw,48px) 60px;overflow-wrap:anywhere}
+.mh-content>header,.mh-content footer,.mh-diary-head,.mh-card summary{display:flex;gap:12px;align-items:center}
+.mh-content>header{justify-content:space-between}.mh-content h1{font-size:34px;margin:3px 0 12px}.mh-content h2{font-size:21px;line-height:1.45;margin:4px 0 10px}
+.mh-content small,.mh-content time{display:block;color:var(--mh-sub);font-size:13px}
+.mh-content>nav,.mh-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mh-content>nav{padding:4px;background:var(--mh-soft);border-radius:24px;margin:4px 0 18px}
+.mh-content button{font:inherit;color:inherit;cursor:pointer}
+.mh-content>nav button,.mh-content>button,.mh-content>header button,.mh-card button,.mh-project button{border:0;border-radius:24px;padding:9px 15px;background:var(--mh-soft);min-height:40px}
+.mh-content>nav button[aria-pressed=true]{background:var(--mh-card);box-shadow:0 2px 6px #1a30421a}
+.mh-content .mh-primary{background:#87d5f6;color:#12394f;font-weight:600}.mh-content :focus-visible{outline:3px solid #1382ae;outline-offset:2px}
+.mh-card{background:var(--mh-card);border:1px solid #ffffff30;border-radius:22px;padding:20px;box-shadow:0 5px 22px #273b5010}
+.mh-content>section,.mh-content>details,.mh-content>form,.mh-diary-head{margin-bottom:22px}.mh-card p{margin:10px 0 16px}.mh-card li{margin:8px 0}
+.mh-card textarea,.mh-card input{display:block;width:100%;box-sizing:border-box;padding:10px;margin:12px 0;border:1px solid hsl(var(--border));border-radius:10px;background:hsl(var(--background));color:inherit}.mh-content footer{margin-top:14px;justify-content:flex-end}
+.mh-project{border-block:1px solid hsl(var(--border));padding:12px 4px}.mh-card summary,.mh-project summary{cursor:pointer}.mh-grid .mh-card{position:relative;text-align:left;border-radius:16px;padding-right:36px}.mh-grid strong{display:block;margin-top:6px}.mh-grid svg{position:absolute;right:12px;top:50%;transform:translateY(-50%)}.mh-diary-head img{width:48px;height:48px}.mh-card time{white-space:nowrap}
+@media(max-width:480px){.mh-grid{grid-template-columns:1fr}.mh-content{padding:16px 12px 36px}}
