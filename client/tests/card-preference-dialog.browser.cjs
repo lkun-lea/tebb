@@ -19,12 +19,26 @@ const esbuild=require(require.resolve('esbuild',{paths:[path.dirname(require.res
   const browser=await chromium.launch({headless:true,executablePath:process.env.UI_CHROMIUM_PATH});
   try{
     const page=await browser.newPage({viewport:{width:330,height:265}});
-    await page.setContent('<main></main>');
+    await page.setContent('<main class="tebb-workspace"></main>');
+    await page.addStyleTag({path:path.join(client,'src/client/ui-foundations.css')});
     for(const file of bundle.outputFiles){
       if(file.path.endsWith('.css'))await page.addStyleTag({content:file.text});
       else await page.addScriptTag({content:file.text});
     }
     const input=page.getByRole('textbox'),save=page.getByRole('button',{name:'保存更改'});
+    await input.click();
+    for(const keyboard of [false,true]){
+      if(keyboard){await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');}
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('textarea')).boxShadow==='none');
+      assert(await input.evaluate(el=>document.activeElement===el && getComputedStyle(el).outlineStyle==='none'
+        && getComputedStyle(el.parentElement).outlineStyle==='solid'));
+    }
+    const centered=await page.getByRole('button',{name:'关闭调整卡片'}).evaluate(el=>{
+      const button=el.getBoundingClientRect(),icon=el.querySelector('svg').getBoundingClientRect();
+      return Math.abs(icon.x+icon.width/2-button.x-button.width/2)<=.5
+        && Math.abs(icon.y+icon.height/2-button.y-button.height/2)<=.5;
+    });
+    assert(centered);
     assert(await save.isDisabled());
     const box=await save.boundingBox();assert(box.y>=0&&box.y+box.height<=265);
     await input.fill('课🌙'.repeat(1000)+'超');

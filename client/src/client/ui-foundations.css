@@ -181,3 +181,17 @@ dl.ui-facts :is(dt, dd) {
 .loading-text.is-loading::before{content:"";display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-inline-end:.45em;vertical-align:-.05em;border:1.5px solid currentColor;border-inline-end-color:transparent;animation:ui-wait-spin .9s linear infinite}
 @keyframes ui-wait-spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.ui-toast-region>span,.loading-text.is-loading::before{animation:none}}
+
+/* The surface encloses both the editable area and its counter. */
+.ui-composite-field {
+  --ui-field-shadow: none;
+  --ui-field-focus-shadow: none;
+}
+.ui-composite-field:has(> textarea:focus-visible) {
+  outline: 2px solid var(--tebb-action, #009ce3);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .ui-composite-field:has(> textarea:focus-visible) { outline-color: Highlight; }
+  .ui-composite-field > textarea:focus-visible { outline: none !important; }
+}

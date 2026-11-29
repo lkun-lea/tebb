@@ -29,3 +29,8 @@
 .workspace-confirmation>p {line-height:1.6;overflow-wrap:anywhere}
 .workspace-confirmation>footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px}
 .workspace-confirmation>footer button {min-width:70px;min-height:40px;border-radius:12px}
+
+.workspace-dialog button.workspace-dialog-icon {
+  display:inline-grid; place-items:center; padding:0; line-height:1;
+}
+.workspace-dialog-icon > svg { display:block; }

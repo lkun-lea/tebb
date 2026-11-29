@@ -1,3 +1,4 @@
+import {X} from 'lucide-react';
 import {useState} from 'react';
 import {WorkspaceDialog} from './workspace-dialog';
 import './card-preference-dialog.css';
@@ -14,11 +15,11 @@ export function CardPreferenceDialog({initial,close,save}:{initial:string;close:
     catch(e){setError(String(e));setBusy(false);}
   }
   return <WorkspaceDialog title="调整卡片" hideHeader closeDisabled={busy} onClose={close} className="card-pref-dialog">
-    <header><h2>调整卡片</h2><button type="button" aria-label="关闭调整卡片" disabled={busy} onClick={close}>×</button></header>
+    <header><h2>调整卡片</h2><button type="button" className="workspace-dialog-icon" aria-label="关闭调整卡片" disabled={busy} onClick={close}><X size={18} strokeWidth={1.6} aria-hidden="true"/></button></header>
     <section>
       <label htmlFor="card-pref-text">调整方向</label>
       <p id="card-pref-help">关注词用空格分隔，匹配的内容会在当前空间的看板和早晚报中优先展示。</p>
-      <div className="card-pref-field"><textarea id="card-pref-text" aria-describedby="card-pref-help card-pref-count" autoFocus disabled={busy} value={text}
+      <div className="card-pref-field ui-composite-field"><textarea id="card-pref-text" aria-describedby="card-pref-help card-pref-count" autoFocus disabled={busy} value={text}
         placeholder="希望优先看到哪些内容？例如：会议安排 项目进度"
         onChange={e=>setText(Array.from(e.target.value).slice(0,limit).join(''))}/>
         <small id="card-pref-count">{count} / {limit}</small></div>

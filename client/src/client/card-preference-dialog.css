@@ -7,7 +7,6 @@
 .card-pref-dialog>section{min-height:0;overflow:auto;padding:12px 20px 4px}
 .card-pref-dialog section>label{font-size:16px}.card-pref-dialog section>p{margin:8px 0 10px;color:#59606d;font-size:14px;line-height:1.45}
 .card-pref-field{display:grid;background:white;border-radius:22px;padding:15px;gap:3px}
-.card-pref-field:focus-within{outline:2px solid #009ce3;outline-offset:-2px}
 .card-pref-field textarea{font:inherit;color:inherit;background:transparent;border:0;outline:0;resize:none;height:clamp(64px,19vh,106px)}
 .card-pref-field small{text-align:right;color:#616874}
 .card-pref-tags{display:flex;gap:8px;margin-top:8px}.card-pref-tags button{background:white;border:0;border-radius:18px;padding:6px 10px;color:inherit}
