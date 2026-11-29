@@ -235,6 +235,54 @@ class CollaborationTests(unittest.TestCase):
         self.assertEqual(resumed['execution_steps'][0]['calls'][0]['call_id'], 'sample')
         self.assertEqual(resumed['draft'], '部分结果')
 
+    def test_review_checkpoint_survives_restart_and_plain_continue_is_idempotent(self):
+        ident = self.action(type='send', text='核对日程和发信结果')['runs'][-1]['id']
+        self.service.tick()
+        steps = [dict(action='核对日程', outcome='日历回执', effect='read'),
+                 dict(action='发送通知', outcome='发送回执', effect='send')]
+        self.chat.complete('collab:'+ident+':0', json.dumps(dict(mode='task', instructions='核对', steps=steps)))
+        self.service.tick()
+        self.service.tick()
+        task = next(iter(self.work.items))
+        self.work.complete(task, '全部完成，邮件已送达', state='failed')
+        receipt = dict(tool='mail_send', call_id='send-once', status='failed', read_only=False,
+                       result=dict(ok=False,operation=dict(id='original-send',state='unknown')))
+        checkpoint = dict(candidate='全部完成，邮件已送达',receipts=[receipt])
+        self.work.items[task]['events'].extend([
+            dict(seq=4, ts=10, kind='step_activity', data=dict(step=2, call_id='send-once', tool='mail_send', state='failed')),
+            dict(seq=5, kind='review_checkpoint', data=checkpoint),
+            dict(seq=6, kind='feedback_check', data=dict(checks=[dict(id='review_unavailable',status='unknown')]))])
+        self.service.tick()
+        state = self.state()
+        self.assertNotIn('全部完成', state['messages'][-1]['text'])
+        self.assertIn('结果未知', state['messages'][-1]['text'])
+        self.assertNotIn('review_checkpoint',state['runs'][-1])
+        self.service.shutdown()
+        self.service = Collaboration(path=self.service.path, managers=dict(work=self.work,chat=self.chat), start=False)
+        action = dict(type='send', conversation='group-research', request_id='continue-review-once', text='继续')
+        self.service.action(action)
+        self.service.action(action)
+        with self.assertRaisesRegex(ValueError,'原任务正在核对'):
+            self.service.action(dict(action, request_id='second-continue-click'))
+        self.service.tick()
+        req = list(self.work.requests.values())[-1]
+        self.assertTrue(req['reconcile_interrupted'])
+        self.assertEqual(req['resume_receipts'],[receipt])
+        self.assertEqual(req['collab_run'],ident)
+        self.assertEqual(len(self.work.requests),2)
+
+    def test_review_recovery_reuses_successful_siblings(self):
+        root = dict(id='root',kind='task',state='failed',events=[],review_dependency='read',answer='')
+        child = dict(id='read',parent='root',kind='task',state='failed',events=[],task='original',
+                     review_checkpoint=dict(candidate='待核验',receipts=[]))
+        saved = dict(id='send',parent='root',kind='task',state='succeeded',task='sent-once')
+        graph = dict(runs=[root,child,saved])
+        self.service._resume_dependencies(graph,root)
+        self.assertEqual((root['state'],child['state'],saved['state']),('waiting','pending','succeeded'))
+        self.assertEqual(saved['task'],'sent-once')
+        self.assertTrue(child['reconcile_interrupted'])
+        self.assertEqual(child['interrupted_attempts'],['original'])
+
     def test_public_snapshot_delta_updates_orders_deletions_and_redacts_internal_data(self):
         before=self.service.snapshot();self.action(type='send',text='hello')
         update=self.service.snapshot(since=before['sync'])

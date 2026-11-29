@@ -234,7 +234,8 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
     from desk_companion.collaboration.feedback_review import review, OUTPUT_TOOL
     repair=feedback.RepairBudget()
     review_repair=feedback.RepairBudget()
-    tool_receipts=[]
+    from desk_companion.collaboration.review_checkpoint import restore_receipts
+    tool_receipts=restore_receipts(request.get('resume_receipts', []),request.get('resume_observations', []))
     consumed=0
     retained_declaration=None
     goal=feedback.current_goal(request)
@@ -841,7 +842,8 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                 step = arguments.pop('execution_step', None) if request.get('execution_steps') and not workspace_question else None
                 track = type(step) is int and 1 <= step <= len(request.get('execution_steps', []))
                 if track:
-                    activity = dict(step=step, call_id=call['id'], tool=name)
+                    activity = dict(step=step, call_id=call['id'], tool=name,
+                                    read_only=name in {'web_search','web_fetch'} or extra.get(name, {}).get('read_only') is True)
                     emit('step_activity', dict(**activity, state='running'))
                 outcome = invoke_extra(name, arguments, call['id']) if name in extra else research.invoke(name, arguments)
                 if request.get('execution_steps') and outcome.ok and (name in {'web_search','web_fetch'} or extra.get(name, {}).get('read_only') is True):
@@ -849,6 +851,9 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                     if len(serialized) <= 1500 and len(outcome.text) <= 12000:
                         emit('step_observation', dict(call_id=call['id'], tool=name, arguments=serialized, result=outcome.text))
                 if track:
+                    if not activity['read_only'] and tool_receipts and tool_receipts[-1]['call_id'] == call['id']:
+                        from desk_companion.collaboration.review_checkpoint import compact_receipt
+                        activity['receipt'] = compact_receipt(tool_receipts[-1])
                     emit('step_activity', dict(**activity, state='returned' if outcome.ok else 'failed'))
                 messages.append(dict(role='tool',tool_call_id=call['id'],content=outcome.text))
             continue
@@ -929,6 +934,8 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             if audit is not None:emit('citation_check',audit)
             assessment=feedback.report(feedback_checks,receipts=tool_receipts)
             if assessment['ok'] and (not workspace_question or applied) and (sources or delivering or tool_receipts or role.get('tools')or role.get('id')=='tebb'or request.get('require_execution')):
+                from desk_companion.collaboration.review_checkpoint import compact_receipt
+                emit('review_checkpoint',dict(candidate=text,receipts=[compact_receipt(r) for r in tool_receipts]))
                 from desk_companion.collaboration.review_limits import ReviewWindow, ReviewTimeout
                 review_window=ReviewWindow(request)
                 def review_call(material):
@@ -982,6 +989,11 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                         '不得重复写入、创建、发送或运行命令；未知副作用先按原编号只读核对，仍未知则明确未完成。'+
                         ('可直接给出修订后的完整候选，或调用submit_deliverable；都按用户最终格式。已声明的实质缺口不能为了通过而删除。'if delivering else ''))])
                     emit('status','正在按具体核验缺口定向修订，已有成果和原回执保留。');emit('answer_reset',True);continue
+                if any(c['id']=='review_unavailable' for c in issues):
+                    from desk_companion.collaboration.review_checkpoint import compact_receipt, summary
+                    text=summary(dict(execution_steps=request.get('execution_steps', []),parent=request.get('parent_run'),
+                                      review_checkpoint=dict(receipts=[compact_receipt(r) for r in tool_receipts])))
+                    emit('feedback_draft',dict(answer=text))
                 emit('answer_reset',True);emit('token',text)
                 raise PublicFailure('交付未完成：'+'；'.join(c['message']for c in issues)[:700])
         emit("result", text)

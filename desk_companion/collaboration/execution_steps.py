@@ -25,6 +25,10 @@ def attach_activity(run, task, event):
     if record is None:
         record = dict(task=task, call_id=data['call_id'], tool=data['tool'], started=event['ts'])
         calls.append(record)
+    if 'read_only' in data:
+        record['read_only'] = data['read_only']
+    if 'receipt' in data:
+        record['receipt'] = data['receipt']
     record['state'] = data['state']
     if data['state'] != 'running':
         record['ended'] = event['ts']

@@ -493,7 +493,10 @@ class Collaboration:
             if not run.get('parent'):
                 run['chain'] = chain_view(run, result['runs'])
             run['text_version'] = [run.get('attempt', 0), run.get('cursor', 0)]
-            for key in ("interrupted_attempts", "input", "agent_config", "members", "context", "cursor", "task", "attempt", "parent_draft", "source_evidence", "selection", "compress_ids", "public_answer", "handoffs", "memory_snapshot", "learning_plan_ids"):
+            for step in run.get('execution_steps', []):
+                for call in step.get('calls', []):
+                    call.pop('receipt',None)
+            for key in ("review_checkpoint", "interrupted_attempts", "input", "agent_config", "members", "context", "cursor", "task", "attempt", "parent_draft", "source_evidence", "selection", "compress_ids", "public_answer", "handoffs", "memory_snapshot", "learning_plan_ids"):
                 run.pop(key, None)
         catalog = public_catalog()
         result["models"] = [{"id": item["id"], "model": item["model"]} for item in catalog["items"]]
@@ -687,11 +690,11 @@ class Collaboration:
                         members = c['members'] if c else [draft.get('agent_id')] if isinstance(draft, dict) else []
                         if any(set(a['tools'])-{'联网搜索','网页读取','构建图表'} for a in state['agents'] if a['id'] in members): raise ValueError('此会话包含本地工具权限，请在桌面客户端执行')
                 state["notice"] = ""
-                self._apply(state, action)
+                self._apply(state, action, readonly=readonly)
                 db.execute("INSERT INTO receipts VALUES(?,?)", (client_id, fingerprint))
         return self.snapshot()
 
-    def _apply(self, state, action, *, dry_run=False):
+    def _apply(self, state, action, *, dry_run=False, readonly=False):
         kind = action.get("type")
         conversation = next((c for c in state["conversations"] if c["id"] == action.get("conversation")), None)
         def project_id(default=""):
@@ -821,6 +824,31 @@ class Collaboration:
             text = text.strip()
             if conversation["title"] == "新对话": conversation["title"] = text.replace("\n", " ")[:40]
             note_refs = []
+            from desk_companion.collaboration.review_checkpoint import wants_resume, unavailable
+            if (not action.get('run') and not readonly and wants_resume(text)
+                    and not any(action.get(key) for key in ('new_chat','attachments','skills','sampling'))
+                    and action.get('mode', 'auto') == 'auto' and strategy == 'auto'
+                    and not str(action.get('request_id', '')).startswith('mobile-')):
+                previous = next((r for r in reversed(state['runs'])
+                                 if r['conversation'] == conversation['id'] and not r.get('parent')), None)
+                if previous and previous.get('reconcile_interrupted') and previous['state'] in ACTIVE:
+                    raise ValueError('原任务正在核对，尚未结束。')
+                if (previous and previous['kind'] == 'task' and previous['state'] in {'failed','timed_out','interrupted'}
+                        and (unavailable(previous) or previous.get('review_checkpoint') or previous.get('review_dependency')
+                             or previous['state'] == 'interrupted' and previous.get('execution_steps'))
+                        and action.get('target', previous['agent']) == previous['agent']):
+                    self._message(state, conversation['id'], 'user', text, previous['id'])
+                    reply = next((m for m in state['messages'] if m.get('run') == previous['id']
+                                  and m['sender'] == previous['agent']), None)
+                    if reply:
+                        state['messages'].remove(reply)
+                        reply['created'] = time.time()
+                        state['messages'].append(reply)
+                    if previous.get('review_dependency'):
+                        self._resume_dependencies(state, previous)
+                    else:
+                        self._resume_check(previous)
+                    return
             if action.get("run"):
                 run = next((r for r in state["runs"] if r["id"] == action["run"] and r["conversation"] == conversation["id"]), None)
                 if 'question_version' in action:
@@ -941,11 +969,7 @@ class Collaboration:
                         and r['conversation'] == action.get('conversation')), None)
             if not run or run['state'] != 'interrupted' or run['kind'] != 'task' or run.get('parent') or not run.get('execution_steps'):
                 raise ValueError('当前执行清单没有可接续核对的中断任务。')
-            run['reconcile_interrupted'] = True
-            run.setdefault('interrupted_attempts', []).append(run['task'])
-            run['parent_draft'] = run.get('answer', '')
-            run.pop('finished', None)
-            advance(run, 'task', status='接续核对原回执与剩余步骤', preserve_answer=True)
+            self._resume_check(run)
         elif kind == "cancel":
             run = next((r for r in state["runs"] if r["id"] == action.get("id")), None)
             if not run: raise ValueError("任务不存在")
@@ -1085,7 +1109,43 @@ class Collaboration:
         parent['events'].append('独立验证观察到失败，交回原编码伙伴修复一次，再由原验证伙伴复查。')
         return True
 
+    def _resume_dependencies(self, state, root):
+        from desk_companion.collaboration.review_checkpoint import unavailable
+        from desk_companion.tasks.task_budgets import Ledger
+        children = [r for r in state['runs'] if r.get('parent') == root['id']]
+        unfinished = [r for r in children if r['state'] != 'succeeded']
+        if any(not (r.get('review_dependency') or unavailable(r) or r.get('review_checkpoint'))
+               or r['state'] in OPEN for r in unfinished):
+            raise ValueError('其他分支尚未结束或缺少可接续的审阅检查点，先核对原任务。')
+        if root.get('budget_id'):
+            Ledger().resume(root['budget_id'])
+        for run in [*unfinished, root]:
+            if run.pop('review_dependency', None):
+                run.pop('finished', None)
+                run['reconcile_interrupted'] = True
+                advance(run, 'task', state='waiting', status='等待原分支核验完成')
+            else:
+                self._resume_check(run)
+
+    @staticmethod
+    def _resume_check(run):
+        run['reconcile_interrupted'] = True
+        run.setdefault('interrupted_attempts', []).append(run['task'])
+        run['parent_draft'] = run.get('review_checkpoint', {}).get('candidate') or run.get('answer', '')
+        if run.get('review_checkpoint') is None and run.get('feedback_check'):
+            run['review_checkpoint'] = dict(candidate=run['parent_draft'], receipts=[])
+        run.pop('finished', None)
+        run.pop('feedback_check', None)
+        advance(run, 'task', status='接续核对原回执与剩余步骤', preserve_answer=True)
+
     def _finish(self, state, run, status, error=""):
+        from desk_companion.collaboration.review_checkpoint import unavailable, summary
+        review_pending = (status in {'failed','timed_out','interrupted'} and
+                          (unavailable(run) or run.get('review_checkpoint') and (run.get('reconcile_interrupted') or not run.get('feedback_check'))))
+        if review_pending:
+            run['answer'] = summary(run)
+        elif status == 'succeeded' or run.get('feedback_check'):
+            run.pop('review_checkpoint', None)
         run["state"] = status; run["error"] = error
         run.pop('answer_pending', None)
         if status not in OPEN:run['finished']=time.time()
@@ -1099,7 +1159,7 @@ class Collaboration:
             Ledger().progress(run['task'],'handoff',run['id'],hashlib.sha256(run['answer'].encode()).hexdigest())
         for message in state["messages"]:
             if message.get("run") == run["id"] and message["sender"] == run["agent"]:
-                message["text"] = run["answer"] + ("\n\n[未完成："+error+"]" if error and run["answer"] else "") if run["answer"] else error
+                message["text"] = run["answer"] + ("\n\n[未完成："+error+"]" if error and run["answer"] and not review_pending else "") if run["answer"] else error
                 if status == "succeeded" and run["kind"] == "task": message["kind"] = "result"
         if status == "succeeded" and run["kind"] == "task": run["artifact"] = run["answer"]
 
@@ -1123,6 +1183,12 @@ class Collaboration:
                         if self._repair_integration(state,run,preceding):
                             continue
                         stopped=next(r for r in preceding if r['state'] not in ACTIVE | {'succeeded'})
+                        from desk_companion.collaboration.review_checkpoint import unavailable
+                        if stopped.get('review_dependency') or unavailable(stopped) or stopped.get('review_checkpoint'):
+                            run['review_dependency'] = stopped['id']
+                            run['answer'] = stopped['answer']
+                            self._finish(state, run, 'failed', '前序成果仍待核验。回复“继续”可接续原任务。')
+                            continue
                         if run.get('development_task') and stopped['state'] in {'failed','timed_out','interrupted'}:
                             self._finish(state,run,stopped['state'],f"{stopped['title']}：{stopped.get('error') or stopped['state']}")
                         else:
@@ -1177,11 +1243,21 @@ class Collaboration:
                             request['card_revision_target'] = run['card_revision_target']
                     if run.get('reconcile_interrupted'):
                         request['reconcile_interrupted'] = True
+                        from desk_companion.collaboration.review_checkpoint import recovery_receipts
+                        request['resume_receipts'] = recovery_receipts(run)
                         observed = []
                         for prior in run.get('interrupted_attempts', [])[-3:]:
-                            observed.extend(e['data'] for e in manager.get(prior)['events'] if e['kind'] == 'step_observation')
+                            try:
+                                prior_events = manager.get(prior)['events']
+                            except (KeyError, ValueError):
+                                continue
+                            observed.extend(e['data'] for e in prior_events if e['kind'] == 'step_observation')
                         request['resume_observations'] = observed[-8:]
                         request['resume_note'] = '接续的工具消息记录上次实际读取的数据，请按当时的时点引用，仅在需要最新状态或原回执缺失时重查。中断后从原清单接续。仅核对现有成果和剩余步骤，已安排与已送达分开。保留结果未知的操作；此次仅使用只读工具。原调用记录：' + json.dumps(run.get('flow_events', []), ensure_ascii=False)
+                        from desk_companion.collaboration.review_checkpoint import operation_references
+                        operations = operation_references(request['resume_receipts'])
+                        if operations:
+                            request['resume_note'] += '\n原写入回执（按原编号只读核对）：' + json.dumps(operations, ensure_ascii=False)
                     if run.get('development_task'):
                         request.update(development_task=True, implementers=run.get('implementers', []))
                         if run.get('integration_verification'):
@@ -1237,8 +1313,11 @@ class Collaboration:
                         run['integration_failure'] = data['commands']
                     elif kind == "citation_check": run["citation_check"]=data
                     elif kind == "delivery_check": run['delivery_check']=data
+                    elif kind == 'review_checkpoint':run['review_checkpoint']=data
                     elif kind == 'feedback_check': run['feedback_check']=data
-                    elif kind == 'feedback_invalidated':run.pop('feedback_check',None)
+                    elif kind == 'feedback_invalidated':
+                        run.pop('feedback_check',None)
+                        run.pop('review_checkpoint',None)
                     elif kind in {'unknown_operation_blocked','repair_tool_blocked'}:
                         run['events'].append('工具未执行：'+str(data.get('tool',''))+'；保留原回执，先核对未知结果。')
                     elif kind == 'execution_runtime':

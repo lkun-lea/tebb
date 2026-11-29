@@ -369,7 +369,8 @@ class FeedbackWorkerTests(unittest.TestCase):
         model=ScriptedModel([delivery('{"done":true}')])
         with self.assertRaises(PublicFailure):self.run_model(model)
         self.assertEqual(len(model.calls),1)
-        self.assertTrue(any(k=='token'and v=='{"done":true}'for k,v in self.events))
+        self.assertTrue(any(k=='review_checkpoint' and v['candidate']=='{"done":true}' for k,v in self.events))
+        self.assertIn('待核验',self.events[-1][1])
         self.assertEqual(next(d for k,d in self.events if k=='feedback_check')['completion'],'unverified')
 
     def test_user_json_data_is_not_mistaken_for_route_control(self):
@@ -499,13 +500,58 @@ class FeedbackWorkerTests(unittest.TestCase):
         model=ExpiredReview(['Actual fact. [source](https://example.org/a)'])
         with self.assertRaises(PublicFailure):self.run_model(model)
         self.assertEqual(len(model.calls),2)
-        self.assertIn('Actual fact.',self.events[-1][1])
+        self.assertIn('待核验',self.events[-1][1])
+        saved=next(v for k,v in self.events if k=='review_checkpoint')
+        self.assertIn('Actual fact.',saved['candidate'])
         self.assertFalse(any(kind=='result'for kind,_ in self.events))
         report=next(data for kind,data in self.events if kind=='feedback_check')
         timeout=next(c for c in report['checks'] if c['id']=='review_unavailable')
         self.assertEqual((timeout['status'],timeout['error_type']),('unknown','ReviewTimeout'))
         self.assertLessEqual(timeout['window_seconds'],60)
         self.assertIn('超时',timeout['message'])
+
+    def test_checkpoint_unknown_operation_requires_readback_by_original_id(self):
+        from desk_companion.collaboration.review_checkpoint import compact_receipt, restore_receipts
+        from desk_companion.collaboration.feedback import pending_operations
+        write = compact_receipt(dict(tool='calendar_create',call_id='once',read_only=False,
+                                     result=dict(ok=False,operation=dict(id='schedule-A',state='unknown'))))
+        def read(ident):
+            result = dict(ok=True,operation=dict(id=ident,state='saved'))
+            return dict(tool='calendar_query',call_id='lookup',arguments='{}',result=json.dumps(result))
+        self.assertTrue(pending_operations(restore_receipts([write],[read('schedule-B')]))[0]['write_attempted'])
+        self.assertEqual(pending_operations(restore_receipts([write],[read('schedule-A')])),[])
+
+    def test_saved_local_event_survives_recovery_without_a_second_create(self):
+        from desk_companion.collaboration.review_checkpoint import compact_receipt
+        from desk_companion.observability.agent_debug import context
+        from desk_companion.planning.calendar_proposals import create_spec
+        from desk_companion.planning.scheduling import SchedulingService
+        from desk_companion.planning.work_board import WorkBoardService
+        path=Path(self.request['collab_path'])
+        calendar=SchedulingService(WorkBoardService(path=path)).local
+        args=dict(summary='隔离核验',start='2040-01-02T09:00:00+08:00',end='2040-01-02T10:00:00+08:00')
+        with context(task_id=self.request['task_id'],collab_run=self.request['collab_run']):
+            result=create_spec(path)['implementation'](args)
+        self.assertTrue(result['ok'])
+        receipt=compact_receipt(dict(tool='calendar_create',call_id='first',read_only=False,result=result))
+        self.request.update(reconcile_interrupted=True,resume_receipts=[receipt],
+                            role=dict(id='tebb',name='tebb',role='assistant',tools=[]))
+        repeated=dict(id='different-call',function=dict(name='calendar_create',arguments=json.dumps(args)))
+        with self.assertRaisesRegex(PublicFailure,'不重做写入或发送'):
+            self.run_model(ScriptedModel([dict(tool_calls=[repeated])]))
+        self.assertEqual([e['local_id'] for e in calendar.load()['events']],[result['event']['local_id']])
+
+    def test_recovery_cannot_repeat_calendar_or_send_even_if_model_requests_it(self):
+        self.request.update(reconcile_interrupted=True,role=dict(id='tebb',name='tebb',role='assistant',tools=[]))
+        for tool in ('calendar_create','mail_send'):
+            with self.subTest(tool=tool), patch('desk_companion.collaboration.tebb_tools.call') as product:
+                call=dict(id='bad-repeat',function=dict(name=tool,arguments='{}'))
+                model=ScriptedModel([dict(tool_calls=[call])])
+                with self.assertRaisesRegex(PublicFailure,'不重做写入或发送'):
+                    self.run_model(model)
+                product.assert_not_called()
+                offered=[s['function']['name'] for s in (model.calls[0]['tools'] or [])]
+                self.assertNotIn(tool,offered)
 
     def test_correct_raw_child_candidate_is_reviewed_for_current_duty(self):
         text='计算7与11的和。只输出JSON对象。'
