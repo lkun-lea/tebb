@@ -502,7 +502,10 @@ class FeedbackWorkerTests(unittest.TestCase):
         self.assertIn('Actual fact.',self.events[-1][1])
         self.assertFalse(any(kind=='result'for kind,_ in self.events))
         report=next(data for kind,data in self.events if kind=='feedback_check')
-        self.assertTrue(any(c['id']=='review_unavailable'and c['status']=='unknown'for c in report['checks']))
+        timeout=next(c for c in report['checks'] if c['id']=='review_unavailable')
+        self.assertEqual((timeout['status'],timeout['error_type']),('unknown','ReviewTimeout'))
+        self.assertLessEqual(timeout['window_seconds'],60)
+        self.assertIn('超时',timeout['message'])
 
     def test_correct_raw_child_candidate_is_reviewed_for_current_duty(self):
         text='计算7与11的和。只输出JSON对象。'

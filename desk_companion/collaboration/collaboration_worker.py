@@ -112,7 +112,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         sources=request.get('source_evidence',[])
         try:checks=review(request['review_goal'],request['review_draft'],sources,receipts,review_once,workspace=request.get('workspace'))
         except ReviewTimeout:
-            checks=[check('review_unavailable','task_acceptance','unknown','独立审阅超时，候选与实际回执保留，未算验收通过。',basis='model_assessment')]
+            checks=[review_window.timeout_check()]
         checks.extend(check_receipts(receipts,request.get('acceptance',[])))
         if request.get('review_requires_full')and any(s.get('level')!='body'or s.get('truncated')is True or s.get('complete')is False for s in sources):
             checks.append(check('required_full_reading','reading','unknown','验收明确要求全文，但只取得节选，不能确认全文结论。'))
@@ -859,7 +859,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
             if audit is not None:emit('citation_check',audit)
             assessment=feedback.report(feedback_checks,receipts=tool_receipts)
             if assessment['ok'] and (not workspace_question or applied) and (sources or delivering or tool_receipts or role.get('tools')or role.get('id')=='tebb'or request.get('require_execution')):
-                from desk_companion.collaboration.review_limits import ReviewWindow
+                from desk_companion.collaboration.review_limits import ReviewWindow, ReviewTimeout
                 review_window=ReviewWindow(request)
                 def review_call(material):
                     nonlocal consumed
@@ -890,6 +890,8 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
                         emit('feedback_review_repair',dict(reason='review_protocol_or_quote',candidate_unchanged=True))
                         reviewed=assess_candidate(protocol_issues)
                     feedback_checks.extend(reviewed)
+                except ReviewTimeout:
+                    feedback_checks.append(review_window.timeout_check())
                 except Exception as exc:
                     feedback_checks.append(feedback.check('review_unavailable','task_acceptance','unknown','独立审阅未完成，保留成果并标记待核验。',basis='model_assessment',error_type=type(exc).__name__))
                 assessment=feedback.report(feedback_checks,receipts=tool_receipts)

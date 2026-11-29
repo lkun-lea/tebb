@@ -126,7 +126,12 @@ def review(goal,draft,sources,receipts,call,*,handoffs=(),verified_checks=(),pro
     payload=dict(materials=packet,verified_checks=verified,previous_protocol_issues=list(protocol_issues),
                  candidate_stage='submitted_candidate',citation_provenance_rule=provenance)
     if rendered_delivery is not None:
-        payload['rendered_delivery']=dict(stage='after_citation_resolution',text=rendered_delivery)
+        rendered=dict(stage='after_citation_resolution')
+        if rendered_delivery==draft:
+            rendered['same_as_material']='draft'
+        else:
+            rendered['text']=rendered_delivery
+        payload['rendered_delivery']=rendered
     contract=next((c['delivery_contract']for c in verified if c['id']=='calendar_proposal_handoff'),None)
     if contract is not None:payload['delivery_contract']=contract
     response=call([dict(role='system',content=INSTRUCTION),dict(role='user',content=json.dumps(payload,ensure_ascii=False))])
