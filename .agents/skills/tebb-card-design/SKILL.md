@@ -44,3 +44,10 @@ python .agents/skills/tebb-card-design/scripts/render.py .agents/skills/tebb-car
 有一项明确结论并需结合多个事实判断时，使用 study-brief 或 version-brief。两种卡沿用反馈菜单和双动作区，正文按 blocks 的顺序组合。tags 放主题或待处理事项，metrics 并列指标，streak 逐段显示已记录的天数，dates 放日期胶囊；timeline 排时间点，contrast 对照前后口径，paragraph 和 caption 分别承载解释和次要上下文。各块可删减、重排。缺数据时省略对应块；把未知天数当作未打卡也会误导。逐步阅读资料且需键盘切换节点时继续使用 route。
 
 [公开结构样例](assets/editorial-example.json) 使用虚构内容和 tebb。将该文件作为同一个 render.py 的输入，加 --png 可连背景导出。HTML 中保留真实文本、列表项和原生菜单；主按钮仅在本地回显预览动作。审稿用的私人文案与参考图存于仓库外。
+
+
+### 位图对稿时校准文字
+
+给旧版和候选版使用相同 Edge 版本、操作系统、视口、页面缩放、DPR 和截取范围。用 CDP 的 CSS.getPlatformFontsForNode 分别读取拉丁字、中文及混排样本，记录实际 family、PostScript 名和 glyphCount；CSS 声明只说明候选顺序。分别量胶囊边缘、可见字形墨迹和文本行的宽度。对浅底灰字，可对同一墨迹边缘取 RGB 最大减最小的均值来比较彩边，彩色字体须采用另一基线。保留修改前截图，至少跨两张卡比较短标签、混排标签与整句，并换一组文案确认换行、焦点、点击及窄屏布局。
+
+当前 Windows Edge 实测中，简报卡面的独立合成层减少了文字彩边；标签使用系统 UI 字体和内容自适应内边距。其他平台或浏览器更新后要重新核对。参考 PNG 无法证明原作者的字体文件、操作系统、字号、ClearType 设置或采样过程，不能据此宣称已恢复原渲染环境。

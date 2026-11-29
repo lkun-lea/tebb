@@ -1,6 +1,6 @@
 .editorial {--accent:#0085aa; --edge:#ace4ee; color:#303235;font:18px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;background:linear-gradient(#d4e1f2,#e8ebf2 47%,#f8e1ca);padding:20px 28px 28px 16px;min-height:100vh}
 .editorial.version-brief {--accent:#00bba9;padding:4px 7px 4px 32px;background:linear-gradient(#d6e2f2,#e7ebf3 47%,#f4e3d3)}
-.editorial article {width:100%;border-radius:36px;border:1px solid #ffffffb8;background:#ffffff99;padding:22px 24px 24px;box-sizing:border-box}
+.editorial article {transform:translateZ(0);width:100%;border-radius:36px;border:1px solid #ffffffb8;background:#ffffff99;padding:22px 24px 24px;box-sizing:border-box}
 .editorial h1 {font:700 25px/34px "Segoe UI","Microsoft YaHei",sans-serif;color:#303133;margin:15px 0 17px;letter-spacing:-.6px}
 .ed-category {color:var(--accent);font-weight:700;height:26px;display:flex;align-items:center;gap:8px}
 .ed-category svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9}
@@ -19,9 +19,9 @@
 .segments {display:flex;gap:9px;margin:8px 0 4px}
 .segments i {height:36px;flex:1;border-radius:6px;background:#d8dfe3}
 .segments .filled {background:#47c9e1}
-.ed-paragraph {font-size:20px;line-height:30px;font-weight:400;color:#666;letter-spacing:-.35px}
+.ed-paragraph {font-size:20px;line-height:30px;font-weight:400;color:#666;letter-spacing:normal}
 .study-brief .ed-paragraph {margin:19px 0 18px}
-.ed-caption {color:#929292;font-size:18px;margin-top:10px}
+.ed-caption {color:#929292;font-size:17.25px;line-height:27px;margin-top:10px}
 .editorial footer {margin-top:25px;gap:15px;flex-wrap:wrap}
 .editorial footer button {background:#0000000c;border-radius:18px;color:#4a5a72;padding:12px 23px;font-size:22px;line-height:30px;font-weight:700;cursor:pointer}
 .editorial footer button:first-child {background:#00a6f4;color:white}
@@ -48,12 +48,12 @@
 .study-brief:before {content:"";position:absolute;top:-14px;left:32px;right:44px;height:16px;background:#ffffffa0;border-radius:0 0 30px 30px;pointer-events:none}
 .editorial h1 {font-size:24px}
 .study-brief h1 {margin-bottom:20px}
-.ed-tags span {font-size:17px;letter-spacing:-.2px}
+.ed-tags span {font-family:system-ui,sans-serif;padding-inline:14px;font-size:17px;letter-spacing:-.2px}
 .ed-paragraph {font-size:19px}
 .ed-dates span {font-size:16px}
 .study-brief .ed-paragraph {margin-bottom:20px}
 .editorial footer button {font-size:21px}
 .version-brief footer {margin-top:26px}
-.study-brief .ed-tags span {padding-inline:16px}
+.study-brief .ed-tags span {padding-inline:14.5px}
 .editorial footer button {padding-inline:26px}
 .editorial footer button:first-child {padding-inline:24px}
