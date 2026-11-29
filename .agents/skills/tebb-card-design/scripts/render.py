@@ -177,6 +177,8 @@ def main():
         else:
             content = render(card, library)
             sheet = css
+            if card.get('palette') == 'semantic':
+                sheet += (ASSETS / 'semantic.css').read_text('utf-8')
         pages[key] = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
                       '<meta name="viewport" content="width=device-width,initial-scale=1">'
                       f'<title>{text(card["title"])}</title><style>{sheet}</style>{content}<script>{script}</script></html>')

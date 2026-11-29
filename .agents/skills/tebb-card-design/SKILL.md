@@ -59,3 +59,9 @@ python .agents/skills/tebb-card-design/scripts/render.py .agents/skills/tebb-car
 从仓库根目录将 [地点示例](assets/place-example/input.json) 传给同一个 scripts/render.py。输入可与其他 kind 混批。places 至少有两个唯一 id，各自提供 name、experience，按需提供 facts 和 scene；facts 按输入顺序呈现，每项有 value，可附 label。window、check、data_label 均可省略。未核实的开放情况、实际耗时不从距离换算。
 
 插画和获授权的照片预先放入输入 JSON 旁专用的 media/ 目录，scene.file 相对该目录，scene.alt 描述画面，scene.type 为 illustration 或 photo。只放本批可使用的素材，使用前核对来源及授权。渲染器将本地 PNG/JPEG 嵌入输出 HTML，预览离线打开即可；不会检索网络或代为判断版权。全卡同类素材的性质在卡尾标明，混用时逐图标明。没有合适素材就省略 scene，缺失文件显示“暂无场景图”，仍可按已核实的文字选择。示例内两幅图为获选 A 稿的演示插画，不作为真实地点照片。
+
+### 反馈与状态的颜色
+
+重点简报可显式指定 `palette: "semantic"`。类别与当前项用青绿，主操作用蓝，待确认或需补充用琥珀，确有结果的正反馈用绿，其余信息保持中性。按事实挑选角色，同状态可连续出现。用简短状态词配合符号（如“! 待补充”“✓ 已通过”），让去色后仍能区分。类别颜色不表示学习完成。浅色预览的正文及按钮文字与实际底色至少 4.5:1，键盘焦点始终可见。
+
+[面试反馈输入](assets/interview-example.json) 可直接交给同一 render.py。study-brief、version-brief 的 tags 支持字符串或带 role、label 的标签；feedback 块每行提供 title、detail 和 status。角色为 neutral、current、pending、positive。已有字符串标签和未指定配色的简报继续沿用原样式。独立交互预览可内嵌 [同一份色板](assets/semantic.css)，在 semantic 容器内按真实状态设置 data-tone。
