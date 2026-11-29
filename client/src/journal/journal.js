@@ -62,6 +62,7 @@ class TodayJournal {
         const trigger=make(a,'button','jr-feedback-trigger','⋯');
         trigger.type='button';
         trigger.setAttribute('aria-label',label+'卡片选项');
+        trigger.dataset.feedbackSource=source;
         const panel=make(a,'div','jr-feedback-panel');
         panel.popover='auto';
         trigger.popoverTargetElement=panel;
@@ -84,11 +85,8 @@ class TodayJournal {
           panel.style.top=Math.max(edge,up?box.top-gap-panel.offsetHeight:box.bottom+gap)+'px';
         };
         const editor=()=>{
-          panel.replaceChildren();
-          const field=make(panel,'label','jr-feedback-field','优先推荐含以下词的卡片（空格分隔）');
-          const input=make(field,'textarea','');input.maxLength=200;input.value=data.priority_words||'';
-          button(panel,'保存偏好',()=>submit('adjust',input.value));
-          position();input.focus();
+          panel.hidePopover();trigger.focus();
+          this.action({type:'edit-card-preference',run:source,text:trigger.getAttribute('aria-label')});
         };
         const populate=()=>{
           panel.replaceChildren();

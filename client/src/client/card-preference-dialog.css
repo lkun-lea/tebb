@@ -1,0 +1,23 @@
+.workspace-dialog.card-pref-dialog{box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:30px;background:#f2f3f5;color:#252830}
+.workspace-dialog.card-pref-dialog[open]{display:flex;flex-direction:column}
+.card-pref-dialog>header,.card-pref-dialog>footer{flex:none}
+.workspace-dialog.card-pref-dialog>header{position:relative;display:grid;place-items:center;margin:0;padding:20px 54px 12px}
+.card-pref-dialog>header h2{margin:0;font-size:20px;font-weight:550}
+.card-pref-dialog>header button{position:absolute;right:20px;top:16px;width:32px;height:32px;border-radius:50%;background:white;color:inherit;font-size:24px;line-height:1}
+.card-pref-dialog>section{min-height:0;overflow:auto;padding:12px 20px 4px}
+.card-pref-dialog section>label{font-size:16px}.card-pref-dialog section>p{margin:8px 0 10px;color:#59606d;font-size:14px;line-height:1.45}
+.card-pref-field{display:grid;background:white;border-radius:22px;padding:15px;gap:3px}
+.card-pref-field:focus-within{outline:2px solid #009ce3;outline-offset:-2px}
+.card-pref-field textarea{font:inherit;color:inherit;background:transparent;border:0;outline:0;resize:none;height:clamp(64px,19vh,106px)}
+.card-pref-field small{text-align:right;color:#616874}
+.card-pref-tags{display:flex;gap:8px;margin-top:8px}.card-pref-tags button{background:white;border:0;border-radius:18px;padding:6px 10px;color:inherit}
+.workspace-dialog.card-pref-dialog>footer{display:grid;grid-template-columns:1fr 1.14fr;gap:8px;padding:clamp(10px,5vh,36px) 20px 18px;margin:0}
+.card-pref-dialog>footer button{min-height:44px;border-radius:24px;background:#dde1e6;color:#303846}
+.card-pref-dialog>footer button:last-child{background:#00a6f4;color:#102637;font-weight:600}
+.card-pref-dialog>footer button:last-child:disabled{opacity:1;background:#a6d9ec;color:#425965}
+.dark .card-pref-dialog{background:#272e3b;color:#edf3fa}.dark .card-pref-field,.dark .card-pref-tags button,.dark .card-pref-dialog>header button{background:#394354}.dark .card-pref-dialog section>p,.dark .card-pref-field small{color:#c2cbd6}
+.card-pref-dialog section>p[role=alert]{color:hsl(var(--destructive))}
+
+.workspace-dialog.card-pref-dialog>header{grid-template-columns:minmax(0,1fr);justify-content:center}
+.workspace-dialog.card-pref-dialog>header h2{width:100%;text-align:center;font-size:19px;font-weight:550;line-height:1.4}
+.workspace-dialog.card-pref-dialog .card-pref-field textarea{background:transparent!important;box-shadow:none;border:0;padding:0}

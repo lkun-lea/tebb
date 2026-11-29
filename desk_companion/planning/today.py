@@ -112,8 +112,8 @@ def project_board(state, questions, preferences, scheduled, now, feedback=None):
         reason = feedback.get('reason')
         if reason == 'adjust':
             words = feedback.get('words')
-            if not isinstance(words, str) or len(words) > 200:
-                raise ValueError('偏好最多 200 字。')
+            if not isinstance(words, str) or len(words) > 2000:
+                raise ValueError('偏好最多 2000 字。')
             board['priority_words'] = words.strip()
         elif reason in ('irrelevant', 'incorrect', 'duplicate'):
             hidden[source] = reason

@@ -1,3 +1,4 @@
+import {CardPreferenceDialog} from './card-preference-dialog';
 import {notifyReceipt} from "./toast";
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import '../journal/buttons.js';
@@ -17,7 +18,7 @@ declare global { interface Window { TodayJournal:new(root:HTMLElement,action:(a:
 
 type Source = {title:string; conversation:string; source:string; time?:number};
 type Board = {
-  preferences:Preferences; projects:{id:string; name:string}[];
+  priority_words?:string;preferences:Preferences; projects:{id:string; name:string}[];
   day:string; receipt:unknown; questions:{version:string; run:string; title:string; prompt:string; conversation:string}[];
   events:Source[]; reports:{slot:string; date:string; generated:number; rows:Source[]}[];
 };
@@ -30,6 +31,7 @@ export function TodayPane(props:TodayProps) {
   return <AccountJournal key={props.info?.token} {...props}/>;
 }
 function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
+  const [pref,setPref]=useState<{source:string;initial:string;trigger:string}|null>(null);
   const [board,setBoard]=useState<Board|null>(null);
   const [draft,setDraft]=useState<Preferences|null>(null);
   const [busy,setBusy]=useState(false);
@@ -65,6 +67,7 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
   const viewer=useRef<JournalView>();
   const handle=useRef<(a:JournalAction)=>void>(()=>{});
   handle.current=async a=>{
+    if(a.type==='edit-card-preference' && a.run && info){setPref({source:a.run,initial:board?.priority_words||'',trigger:a.text||''});return;}
     if(a.type==='layout')return setSolo(value=>!value);
     if(a.type==='profiles')return onProfiles?.();
     if(a.type==='settings' && board){
@@ -103,6 +106,14 @@ function AccountJournal({info,onOpen,onProfiles,onChat}:TodayProps) {
   return <section className="journal-host">
     {!board&&<UiFeedback state={info?'loading':'unconfirmed'} title={error || (info?'正在读取今日手记…':'等待本地助手连接')}/>}
     <div ref={container} hidden={!board}/>
+    {pref&&info&&<CardPreferenceDialog initial={pref.initial} close={()=>{
+      setPref(null);
+      requestAnimationFrame(()=>Array.from(container.current?.querySelectorAll<HTMLButtonElement>('[data-feedback-source]')||[])
+        .find(button=>button.dataset.feedbackSource===pref.source && button.getAttribute('aria-label')===pref.trigger)?.focus());
+    }} save={async words=>{
+      const next=await rpc<Board>(info,'today_board',{feedback:{source:pref.source,reason:'adjust',words}});
+      setBoard(next);notifyReceipt('已保存推荐偏好');
+    }}/>}
     {draft&&<BriefPreferences draft={draft} projects={board?.projects||[]} busy={busy} error={actionError}
       change={setDraft} cancel={()=>setDraft(null)} save={()=>void save()}/>}
   </section>;

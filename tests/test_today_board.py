@@ -27,6 +27,18 @@ class TodayBoardTests(unittest.TestCase):
         with transaction(self.service.path) as (state, _):
             self.assertEqual(next(r for r in state['runs'] if r['id']==run['id'])['state'], 'needs_input')
 
+    def test_adjust_preference_limit_counts_unicode_characters(self):
+        now = self.start.replace(hour=9)
+        source = now.date().isoformat()+':morning'
+        def adjust(words):
+            return self.service.today_board(now=now, feedback=dict(source=source, reason='adjust', words=words))
+        words = '课🌙' * 1000
+        self.assertEqual(adjust(words)['priority_words'], words)
+        with self.assertRaisesRegex(ValueError, '2000'):
+            adjust(words+'课')
+        self.assertEqual(self.service.today_board(now=now)['priority_words'], words)
+        self.assertEqual(adjust('')['priority_words'], '')
+
     def test_preferred_words_reorder_next_projection_and_new_report(self):
         from desk_companion.planning.today import project_board
         state = dict(projects=[], runs=[dict(id='a'), dict(id='b')])
