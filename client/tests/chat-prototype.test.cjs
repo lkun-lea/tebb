@@ -911,3 +911,20 @@ test('opening a journal source focuses its matching message even in the selected
   }
   await act(async()=>view.unmount());
 });
+
+test('主聊天从持久消息打开当期简报的原始条目', async () => {
+  const {saved} = environment(), seed = initialDemo();
+  seed.selected = 'dm-tebb';
+  const brief = {date:'2026-11-29',slot:'evening',rows:[
+    {title:'核对评审材料',source:'first',conversation:'dm-tebb'},
+    {title:'确认评审时间',source:'second',conversation:'dm-tebb'}]};
+  seed.messages.push({id:'brief-2026-11-29/evening', conversation:'dm-tebb',sender:'tebb',text:'2026-11-29 晚报 · 2 条',brief});
+  saved.set(DEMO_STORAGE, JSON.stringify(seed));
+  const {ChatPrototype} = load('chat-prototype');
+  let view;
+  await act(async()=>{view=create(React.createElement(ChatPrototype));});
+  const card=view.root.findByProps({'aria-label':'简报摘要'});
+  assert.equal(card.findByType('summary').children.join(''),'查看晚报');
+  assert.deepEqual(card.findAllByType('li').map(row=>row.children.join('')),brief.rows.map(row=>row.title));
+  act(()=>view.unmount());
+});

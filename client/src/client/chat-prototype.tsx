@@ -1,3 +1,4 @@
+import { BriefMessage } from './brief-message';
 import type {NoteDraftPort} from './note-draft-port';
 import {orderChatTimeline} from './chat-prototype-state';
 import {WorkspaceDialog} from './workspace-dialog';
@@ -492,6 +493,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               {item.sender!=='user' && <DraftNotice run={runs.find(r=>r.id===item.run)}/>}
               {item.note_refs?.map(ref=><p key={ref.id}>引用笔记：{ref.title}</p>)}
               {!compact && (item.sender==='user'||runs.find(r=>r.id===item.run)?.state!=='needs_input') && (item.text || runs.find(r=>r.id===item.run)?.chain?.answer || !real) && <div className="cp-markdown"><StreamText text={executionMessage(item,runs)} active={!!item.run && runs.some(r=>r.id===item.run && runActive(r))} externalLinks={standalone} copyable={item.sender!=='user'} /></div>}
+              {item.brief && <BriefMessage report={item.brief}/>}
               {real&&item.sender!=='user'&&<CalendarProposalCards info={backend} proposals={proposalTree(runs.find(run=>run.id===item.run),runs)}/>}
               {real && item.run && lastMessage.get(rootByRun.get(item.run)!)===item.id && <>
                 {Array.from(servicesByRoot.get(rootByRun.get(item.run)!)||[]).map(service=><ConnectionEntry key={service} service={service}/>)}

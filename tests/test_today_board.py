@@ -37,6 +37,41 @@ class TodayBoardTests(unittest.TestCase):
         board = project_board(state, questions, None, False, before.replace(hour=9))
         self.assertEqual([q['run'] for q in board['questions']], ['b','a'])
         self.assertEqual([r['source'] for r in board['reports'][0]['rows']], ['b','a'])
+    def test_scheduler_delivers_due_briefs_once_across_reopen(self):
+        import time
+        from unittest.mock import patch
+        from desk_companion.collaboration.store import read_snapshot
+
+        run = self.flow.send('简报调度验收')
+        self.flow.finish(run['id'], [self.flow.control('request_clarification', question='要准备几份材料？')])
+        config = self.service.today_board(now=self.start)['preferences']
+        for slot, clock in [('morning', '07:05'), ('evening', '19:35')]:
+            config[slot].update(enabled=True, time=clock, focus='questions')
+        self.service.today_board(config, now=self.start)
+        def cycle(now, expected):
+            with patch('desk_companion.collaboration.service.datetime', wraps=datetime) as clock:
+                clock.now.return_value = now.astimezone()
+                service = type(self.service)(path=self.service.path, managers=self.service.managers, start=False)
+                with patch.object(service, 'today_board', wraps=service.today_board) as scheduled:
+                    service.thread.start()
+                    try:
+                        deadline = time.monotonic() + 5
+                        while time.monotonic() < deadline and not scheduled.called:
+                            time.sleep(.05)
+                    finally:
+                        service.stop.set()
+                        service.thread.join(3)
+                    scheduled.assert_called_with(scheduled=True)
+            state = read_snapshot(self.service.path)
+            delivered = [m for m in state['messages'] if m.get('brief')]
+            self.assertEqual([m['brief']['slot'] for m in delivered], expected)
+            for m in delivered:
+                self.assertEqual(m['conversation'], 'dm-tebb')
+                self.assertEqual(m['brief'], state['today_board']['reports'][m['id'][6:]])
+        cycle(self.start.replace(hour=7, minute=4), [])
+        cycle(self.start.replace(hour=7, minute=5), ['morning'])
+        cycle(self.start.replace(hour=20), ['morning', 'evening'])
+        cycle(self.start.replace(hour=21), ['morning', 'evening'])
 
     def test_generated_board_can_be_read_while_another_connection_holds_write_lock(self):
         due = self.start.replace(hour=21)

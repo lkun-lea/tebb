@@ -71,7 +71,7 @@ export function BriefPreferences({draft,projects,busy,error,change,cancel,save}:
           <div className="brief-chips" aria-label="推荐关注词">{suggestions.map(word=><button key={word} type="button" aria-pressed={words.split(/\s+/).includes(word)} onClick={()=>toggleSuggestion(word)}>{words.split(/\s+/).includes(word)?'✓':'＋'} {word}</button>)}</div>
         </section>
         <section><h3>推送设置</h3><div className="brief-schedule">
-          <div><span>开启推送</span><button type="button" role="switch" aria-checked={enabled} aria-label="开启推送" title="定时将简报送到今日页" onClick={()=>update({enabled:!enabled,frequency})}><i/></button></div>
+          <div><span>开启推送</span><button type="button" role="switch" aria-checked={enabled} aria-label="开启推送" title="定时将简报送到主聊天与今日页" onClick={()=>update({enabled:!enabled,frequency})}><i/></button></div>
           <button type="button" className="brief-time-row" disabled={!enabled} onClick={()=>setPicking(true)}><span>推送时间</span><span>{frequencies[frequency as keyof typeof frequencies]} {period.time}　›</span></button>
         </div></section>
         <details className="brief-options"><summary>项目、内容来源与周期</summary>

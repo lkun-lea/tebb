@@ -45,10 +45,10 @@ def due_slots(board, now):
         yield slot, key
 
 
-def update_reports(board, now, questions, events):
+def update_reports(board, now, questions, events, due):
     day = now.strftime('%Y-%m-%d')
     reports = board.setdefault('reports', {})
-    for slot, key in due_slots(board, now):
+    for slot, key in due.items():
         config = board['preferences'][slot]
         pending = [dict(title=q['prompt'], conversation=q['conversation'], source=q['run']) for q in questions]
         recent = [event for event in events if 0 <= now.timestamp() - event['time'] < 86400]
@@ -56,7 +56,8 @@ def update_reports(board, now, questions, events):
         terms = config.get('keywords', '').casefold().split()
         if terms:
             rows = [row for row in rows if any(term in row['title'].casefold() for term in terms)]
-        reports[key] = dict(slot=slot, date=day, generated=int(now.timestamp()), rows=rows[:8])
+        report = dict(slot=slot, date=day, generated=int(now.timestamp()), rows=rows[:8])
+        reports[key] = report
     for key in sorted(reports)[:-28]:
         del reports[key]
 
@@ -129,15 +130,30 @@ def project_board(state, questions, preferences, scheduled, now, feedback=None):
             form = forms.get(question['run'])
             if form and form['version'] == question['version']:
                 question['form'] = form
-    update_reports(board, now, questions, events)
+    due = dict(due_slots(board, now))
+    update_reports(board, now, questions, events, due)
+    visible = {r['slot']: dict(r, rows=prioritize(row for row in r['rows'] if row['source'] not in hidden))
+               for r in board['reports'].values() if r['date'] == day and day+':'+r['slot'] not in hidden}
+    if (due or feedback) and any(chat['id'] == 'dm-tebb' for chat in state.get('conversations', [])):
+        for slot, label in [('morning', '早报'), ('evening', '晚报')]:
+            ident = f'brief-{day}/{slot}'
+            message = next((m for m in state['messages'] if m['id'] == ident), None)
+            report = visible.get(slot)
+            if not report or not report['rows']:
+                if message:
+                    state['messages'].remove(message)
+                continue
+            if not message and slot in due:
+                message = dict(id=ident, conversation='dm-tebb', sender='tebb', created=report['generated'])
+                state['messages'].append(message)
+            if message:
+                message.update(text=f"{day} {label} · {len(report['rows'])} 条", brief=report)
     if not scheduled:
-        day = now.strftime('%Y-%m-%d')
         receipt = latest_receipt(state)
         return dict(day=day, receipt=receipt if receipt and receipt['run'] not in hidden else None,
                     preferences=config, projects=projects, priority_words=board.get('priority_words', ''),
                     questions=questions, events=[] if day+':timeline' in hidden else events,
-                    reports=[dict(r, rows=prioritize(row for row in r['rows'] if row['source'] not in hidden))
-                             for r in board['reports'].values() if r['date'] == day and day+':'+r['slot'] not in hidden])
+                    reports=list(visible.values()))
 
 
 def attach_mobile_board(state, history, now=None):
