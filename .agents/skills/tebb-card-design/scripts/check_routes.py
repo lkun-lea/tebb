@@ -46,5 +46,12 @@ with sync_playwright() as pw:
                     else:
                         expect(source.get_by_role('link')).to_have_count(0)
                     source.locator('summary').click()
+        count = len(card['items'])
+        tabs.nth(min(1, count-1)).click()
+        for key, index in [('End', count-1), ('Home', 0), ('ArrowRight', 1 % count), ('ArrowLeft', 0)]:
+            page.keyboard.press(key)
+            expect(tabs.nth(index)).to_be_focused()
+            expect(tabs.nth(index)).to_have_attribute('aria-selected', 'true')
+            expect(panel).to_contain_text(card['items'][index]['detail'])
         print('PASS', card['id'])
     browser.close()

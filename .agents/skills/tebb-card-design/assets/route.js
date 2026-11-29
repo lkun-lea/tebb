@@ -15,7 +15,8 @@ if (tabs.length) {
   }
   function activate(tab) {
     select(tab);
-    location.replace('#' + tab.getAttribute('aria-controls'));
+    history.replaceState(history.state, '', '#' + tab.getAttribute('aria-controls'));
+    tab.focus();
   }
   for (const [i, tab] of tabs.entries()) {
     tab.addEventListener('click', () => activate(tab));
@@ -24,7 +25,6 @@ if (tabs.length) {
                     Home:0, End:tabs.length-1}[event.key];
       if (next === undefined) return;
       event.preventDefault();
-      tabs[next].focus();
       activate(tabs[next]);
     });
   }
