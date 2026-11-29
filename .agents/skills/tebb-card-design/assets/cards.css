@@ -1,0 +1,160 @@
+* {
+  box-sizing:border-box}
+body {
+  margin:0;
+  background:#d6e8f2;
+  font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;
+  color:#20364a}
+article {
+  width:min(100%,804px);
+  min-height:265px;
+  padding:25px 30px;
+  position:relative;
+  border-radius:24px;
+  border:1px solid white;
+  background:linear-gradient(148deg,#eaf4f9,#f6f7fa)}
+h1 {
+  font-size:28px;
+  line-height:1.28;
+  margin:16px 0 4px;
+  overflow-wrap:anywhere}
+p {
+  margin:6px 0;
+  color:#455e72}
+.tag,section>b {
+  color:#007783;
+  font-size:13px}
+.menu {
+  position:absolute;
+  right:28px;
+  top:23px;
+  z-index:1}
+.menu summary {
+  list-style:none;
+  font-size:21px;
+  text-align:center;
+  width:32px;
+  border-radius:8px;
+  cursor:pointer}
+.menu[open] summary {
+  background:#dfeaf1}
+.menu>div {
+  position:absolute;
+  right:0;
+  width:202px;
+  background:#fbfdff;
+  border-radius:14px;
+  padding:8px;
+  box-shadow:0 8px 25px #2b435528}
+.menu button {
+  display:block;
+  text-align:left;
+  padding:6px 10px;
+  width:100%;
+  background:none}
+small {
+  display:block;
+  color:#526d80}
+.track,.sources,.compare {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  gap:8px}
+.track {
+  margin:23px 0;
+  text-align:center;
+  gap:0}
+.track span {
+  position:relative;
+  padding-top:18px;
+  font-weight:600}
+.track span:before {
+  content:"";
+  position:absolute;
+  top:5px;
+  left:0;
+  right:0;
+  height:1px;
+  background:#9ccad3}
+.track span:first-child:before {
+  left:50%}
+.track span:last-child:before {
+  right:50%}
+.track span:after {
+  content:"";
+  position:absolute;
+  top:0;
+  left:calc(50% - 6px);
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:#adccd1}
+.track .current:after {
+  background:#009ca6;
+  box-shadow:0 0 0 4px #c8eaee}
+.current {
+  color:#0079bb}
+section {
+  border-top:1px solid #cfdee6;
+  padding:15px 0 0;
+  margin-top:16px}
+.sources {
+  margin-top:16px;
+  grid-auto-flow:row;
+  grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+.source {
+  padding:14px;
+  background:#e5eff4;
+  border-radius:12px}
+.source:nth-child(even) {
+  background:#dfefef}
+summary {
+  cursor:pointer}
+.source summary {
+  font-weight:600}
+.events section {
+  border-left:3px solid #a1d2d5;
+  padding-left:16px}
+.compare section {
+  background:#e6eff3;
+  border-radius:12px;
+  padding:15px}
+.status section {
+  display:grid;
+  grid-template-columns:minmax(80px,1fr) 2fr;
+  align-items:baseline}
+.status .sources {
+  grid-column:1/-1}
+footer {
+  display:flex;
+  gap:10px;
+  margin-top:18px}
+button {
+  border:none;
+  font:inherit;
+  color:inherit;
+  border-radius:12px}
+footer button {
+  background:#dfe9ef;
+  padding:8px 16px}
+footer button:first-child {
+  color:white;
+  background:#008bd0}
+button:disabled {
+  opacity:1}
+summary:focus-visible {
+  outline:2px solid #0076b6}
+.tag {
+  display:block;
+  padding-right:40px}
+@media(max-width:520px) {
+  article {
+  padding:20px}
+.compare {
+  grid-auto-flow:row}
+.track span {
+  font-size:12px}
+h1 {
+  font-size:23px}
+}
+

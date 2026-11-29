@@ -1,0 +1,23 @@
+{
+  "sources": [
+    {"id":"ocw-multicore","title":"MIT OCW · Lecture 6: Multicore Programming","kind":"学习视频 · 样例","evidence":"示例资料清单收录本课。"},
+    {"id":"lesson-notes","title":"第 1 课 · 多核与并行学习笔记","kind":"课程笔记 · 样例","evidence":"样例笔记的学习目标是解释核心、缓存与共享内存。"},
+    {"id":"review-log","title":"预览评审记录","kind":"示例记录","evidence":"先提交路线草图，再检查卡面与菜单；用户确认仍待补充。"}
+  ],
+  "cards": [
+    {"id":"lesson-route","kind":"route","category":"☼ 学习 · AI-Infra","title":"从多核与共享内存学起","summary":"依次学习四个主题，本课资料放在当前阶段下方。","current":"multicore","items":[
+      {"id":"multicore","label":"多核与并行","detail":"理解核心、缓存与共享内存的关系。","source_ids":["ocw-multicore","lesson-notes"]},
+      {"id":"gpu","label":"GPU 计算","detail":"待选资料","source_ids":[]},
+      {"id":"inference","label":"模型推理","detail":"待选资料","source_ids":[]},
+      {"id":"evaluation","label":"性能评测","detail":"待选资料","source_ids":[]}],"actions":["标记学完","资料不合适"]},
+    {"id":"design-events","kind":"events","category":"评审 · 事件流","title":"路线预览已进入评审","summary":"依据示例记录，按发生顺序阅读。","items":[
+      {"id":"draft","label":"提交草图","detail":"形成路线预览。","source_ids":[]},
+      {"id":"inspect","label":"检查卡面","detail":"核对正文与展开菜单。","source_ids":["review-log"]}]},
+    {"id":"study-compare","kind":"compare","category":"学习 · 资料对比","title":"本课可以从哪里开始？","summary":"两份资料服务于同一个学习目标。","items":[
+      {"id":"watch","label":"先看课程","detail":"通过讲解认识多核编程。","source_ids":["ocw-multicore"]},
+      {"id":"read","label":"先读笔记","detail":"聚焦核心、缓存与共享内存。","source_ids":["lesson-notes"]}]},
+    {"id":"review-status","kind":"status","category":"评审 · 当前状态","title":"待确认路线卡","summary":"以下为示例评审状态。","items":[
+      {"id":"preview","label":"预览","detail":"已检查卡面和菜单。","source_ids":["review-log"]},
+      {"id":"approval","label":"用户确认","detail":"待确认","source_ids":[]}]}
+  ]
+}
