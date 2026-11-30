@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 @Composable
 internal fun MobileMemoryHome(owner: String) {
@@ -30,11 +29,6 @@ internal fun MobileMemoryHome(owner: String) {
     var basis by rememberSaveable { mutableStateOf(false) }
     var value by rememberSaveable { mutableStateOf("") }
     var previous by rememberSaveable { mutableStateOf("") }
-    var noteId by rememberSaveable { mutableStateOf("") }
-    var day by rememberSaveable { mutableStateOf("") }
-    var created by rememberSaveable { mutableLongStateOf(0L) }
-    var body by rememberSaveable { mutableStateOf("") }
-    var expanded by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -62,16 +56,14 @@ internal fun MobileMemoryHome(owner: String) {
             try {
                 withContext(Dispatchers.IO) { action() }
                 editing = null
-                noteId = ""
-                body = ""
                 revision++
             } catch (cancel: CancellationException) { throw cancel }
             catch (failure: Exception) { error = failure.message ?: "保存未完成，请重试。" }
             finally { busy = false }
         }
     }
-    BackHandler(enabled = editing != null || noteId.isNotEmpty()) {
-        if (!busy) { editing = null; noteId = ""; error = "" }
+    BackHandler(enabled = editing != null) {
+        if (!busy) { editing = null; error = "" }
     }
     TabRow(selectedTabIndex = if (tab == "关于你") 0 else 1, backgroundColor = MaterialTheme.colors.surface) {
         listOf("关于你","日记").forEach { label ->
@@ -109,8 +101,12 @@ internal fun MobileMemoryHome(owner: String) {
                 if (basis) personal.forEach { Text("${it.label} · ${facts[it]}\n你填写的本机资料") }
             }
         }
-        Text("个人资料", style = MaterialTheme.typography.h6)
-        MemoryField.values().forEach { item ->
+        listOf(MemoryField.ACTIVITY, MemoryField.HABIT, MemoryField.BIRTHDAY).forEach { item ->
+            when (item) {
+                MemoryField.ACTIVITY -> Text("近期关注", style = MaterialTheme.typography.h6)
+                MemoryField.HABIT -> Text("习惯与偏好", style = MaterialTheme.typography.h6)
+                MemoryField.BIRTHDAY -> Unit
+            }
             WorkspaceGlassCard {
                 Row(Modifier.fillMaxWidth().clickable { edit(item) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -123,27 +119,6 @@ internal fun MobileMemoryHome(owner: String) {
             }
         }
     } else {
-        Text("tebb 的陪伴日记", style = MaterialTheme.typography.h6)
-        Text("当前空间 · 仅在本机保存", style = MaterialTheme.typography.caption)
-        if (noteId.isEmpty()) {
-            Button({ noteId = UUID.randomUUID().toString(); day = memoryToday(); created = System.currentTimeMillis(); body = "" }) { Text("写一则日记") }
-        } else WorkspaceGlassCard {
-            OutlinedTextField(day, { day = it }, enabled = !busy, singleLine = true, label = { Text("日期（年-月-日）") })
-            OutlinedTextField(body, { if (it.length <= 6000) body = it }, Modifier.fillMaxWidth(),
-                enabled = !busy, label = { Text("今天想记下什么？") })
-            Row { TextButton({ noteId = "" }, enabled = !busy) { Text("取消") }
-                Button({ val note = DiaryNote(noteId,day,body,created); save { store.append(note) } },
-                    enabled = !busy && body.isNotBlank()) { Text("保存日记") } }
-        }
-        if (notes.isEmpty()) WorkspaceGlassCard { Text("第一篇日记还没写下"); Text("留下一段想回看的经历。") }
-        notes.forEach { note ->
-            WorkspaceGlassCard {
-                Column(Modifier.fillMaxWidth().clickable { expanded = if (expanded == note.id) "" else note.id }.padding(vertical = 6.dp)) {
-                    Text(note.day, style = MaterialTheme.typography.caption)
-                    Text(if (expanded == note.id) note.body else note.body.lineSequence().first().take(36))
-                    if (expanded == note.id) Text("你写下的日记", style = MaterialTheme.typography.caption)
-                }
-            }
-        }
+        MobileDiary(owner, notes)
     }
 }

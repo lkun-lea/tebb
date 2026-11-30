@@ -64,11 +64,58 @@ def workspace_rows(action):
     return rows
 
 
+def shared_diary(request, grants, shared, service):
+    if 'note.list' not in grants:
+        raise PermissionError('电脑尚未允许手机读取笔记')
+    from desk_companion.memory.companion_diary import list_entries
+    from desk_companion.collaboration.store import read_snapshot
+
+    entries = list_entries() if shared else []
+    state = read_snapshot(service.path) if entries else {}
+    messages = {(m['conversation'], m['id']): m['text'] for m in state.get('messages', [])
+                if m.get('conversation') in shared and isinstance(m.get('text'), str)}
+
+    def message(ref):
+        if not isinstance(ref, dict) or not all(isinstance(ref.get(k), str) for k in ('conversation', 'message')):
+            return None
+        return messages.get((ref['conversation'], ref['message']))
+
+    def visible(entry):
+        materials = entry.get('material_sources')
+        if not isinstance(materials, list) or not materials:
+            return False
+        for ref in materials:
+            text = message(ref)
+            if text is None or hashlib.sha256(text.strip()[:900].encode('utf-8')).hexdigest() != ref.get('digest'):
+                return False
+        refs = entry.get('sources')
+        return isinstance(refs, list) and bool(refs) and all(
+            (text := message(ref)) is not None and isinstance(ref.get('quote'), str)
+            and ref['quote'].strip() and ref['quote'] in text for ref in refs)
+
+    entries = [entry for entry in entries if visible(entry)]
+    common = {'action', 'id', 'time'}
+    if request['action'] == 'diary.list' and set(request) == common | {'offset'}:
+        offset = request['offset']
+        if type(offset) != int or offset < 0:
+            raise ValueError('无效页码')
+        return dict(accepted=True, total=len(entries), rows=[
+            {k: e[k] for k in ('id','day','title','summary')} for e in entries[offset:offset+20]])
+    if request['action'] == 'diary.read' and set(request) == common | {'entry'}:
+        for entry in entries:
+            if entry['id'] == request['entry']:
+                return dict(accepted=True, body=entry['body'], quotes=[r['quote'] for r in entry['sources']])
+        raise PermissionError('日记或来源共享已变化')
+    raise ValueError('无效日记操作')
+
+
 def apply_request(service, device, request, now, *, calendar=None, grants=(), shared=(), shared_plans=()):
     UUID(request['id'])
     if not now - 30 < request['time'] <= now + 5:
         raise ValueError('请求已过期')
     action = request.get('action')
+    if action in ('diary.list', 'diary.read'):
+        return shared_diary(request, grants, shared, service)
     if action == 'learning.study':
         if action not in grants:
             raise PermissionError('电脑尚未授权手机学习')
@@ -195,10 +242,14 @@ def exchange(pair, headers):
                     except (KeyError, TypeError):
                         result = dict(error='原问题或请求已变化，请核对')
                     ack = dict(id=request.get('id'), **result)
-                    latest['relay_ack'] = ack
-                    tmp = pair.record.with_suffix('.tmp')
-                    tmp.write_text(json.dumps(latest), encoding='utf-8')
-                    os.replace(tmp, pair.record)
+                    # A diary read is re-authorized on every snapshot while the request is fresh.
+                    # Keep its plaintext out of the persistent receipt cache.
+                    cached = None if request.get('action') in ('diary.list', 'diary.read') else ack
+                    if cached != latest.get('relay_ack'):
+                        latest['relay_ack'] = cached
+                        tmp = pair.record.with_suffix('.tmp')
+                        tmp.write_text(json.dumps(latest), encoding='utf-8')
+                        os.replace(tmp, pair.record)
             workspace = service.mobile_workspace(latest.get('shared_chats', []))
             if ack and 'learning' in ack and (
                     'learning.study' not in latest.get('write_grants', []) or

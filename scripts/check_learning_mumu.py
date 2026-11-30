@@ -5,6 +5,7 @@ import http.server
 import json
 import os
 import secrets
+import shutil
 import socketserver
 import subprocess as sp
 import sys
@@ -21,6 +22,7 @@ args = argparse.ArgumentParser(
     description="Verify paired learning on a dedicated MuMu test package via encrypted localhost relay"
 )
 args.add_argument("--output", type=Path, required=True)
+args.add_argument("--diary-data", type=Path, help="Use a copy of a QA diary data root to verify a generated diary")
 config = args.parse_args()
 from desk_companion.local_api import paired_workspace as ws
 from tests.test_execution_flow import ExecutionFlowTests
@@ -91,14 +93,28 @@ with (
     ws.ORIGIN = "http://127.0.0.1:" + str(start(host))
     port = start(phone)
     chat = "dm-tebb"
-    created = flow.service.learning_action(
-        dict(
-            type="create",
-            operation_id="qa-plan",
-            conversation=chat,
-            template="ai-infra",
+    if config.diary_data:
+        from desk_companion.memory import companion_diary
+        from desk_companion.collaboration.store import workspace_path
+        src = config.diary_data / "memory" / "collaboration"
+        path = workspace_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for name in ("workspace.sqlite3", "companion_diary.sqlite3"):
+            shutil.copyfile(src / name, path.parent / name)
+        flow.service.path = path
+        entry = companion_diary.list_entries()[0]
+        chats = list({r["conversation"] for r in entry["sources"]})
+        grants, plans = ["note.list"], []
+    else:
+        created = flow.service.learning_action(
+            dict(
+                type="create",
+                operation_id="qa-plan",
+                conversation=chat,
+                template="ai-infra",
+            )
         )
-    )
+        chats, grants, plans = [], ["learning.study"], [created["plans"][0]["id"]]
     record = Path(temp) / "pair.json"
     record.write_text(
         json.dumps(
@@ -108,9 +124,9 @@ with (
                     hashlib.sha256(("tebb-relay-v1:" + access).encode()).digest()
                 ).decode(),
                 account="qa",
-                shared_chats=[],
-                shared_learning_plans=[created["plans"][0]["id"]],
-                write_grants=["learning.study"],
+                shared_chats=chats,
+                shared_learning_plans=plans,
+                write_grants=grants,
             )
         )
     )
@@ -144,14 +160,14 @@ with (
                 "Install dev.tebb.mobile.learning374 and its instrumentation package first"
             )
         run("adb", "shell", "run-as", pkg, "mkdir", "-p", "cache")
-        run(
-            "adb",
-            "shell",
-            f'run-as {pkg} sh -c "cat > cache/learning-qa.json"',
-            input=json.dumps(
-                dict(id=device, access=access, port=port, owner="qa", chat=chat)
-            ).encode(),
-        )
+        fixture = dict(id=device, access=access, port=port, owner="qa", chat=chat)
+        file = "learning-qa.json"
+        if config.diary_data:
+            file = "diary-fixture.json"
+            fixture.update(list=dict(rows=[dict(id=entry["id"], title=entry["title"], summary=entry["summary"])]),
+                           detail=dict(body=entry["body"]))
+        run("adb", "shell", f'run-as {pkg} sh -c "cat > cache/{file}"',
+            input=json.dumps(fixture).encode())
         res = run(
             "adb",
             "shell",
@@ -159,7 +175,7 @@ with (
             "instrument",
             "-w",
             "-e",
-            "learning",
+            "diaryUi" if config.diary_data else "learning",
             "true",
             "-e",
             "capturePages",
@@ -169,22 +185,28 @@ with (
         )
         print(res.decode("utf8", "replace"), flush=True)
         assert b"PASS" in res
-        state = flow.service.learning_workspace(chat)["plans"][0]
-        assert len(state["attempts"]) == 1
-        for theme in ("light", "dark", "today"):
-            (root / f"android-learning-{theme}.png").write_bytes(
-                run("adb", "exec-out", "run-as", pkg, "cat", f"cache/qa342-learning-{theme}.png")
+        if config.diary_data:
+            for page in ("diary-generated-list", "diary-generated-detail"):
+                (root / f"android-{page}.png").write_bytes(
+                    run("adb", "exec-out", "run-as", pkg, "cat", f"cache/qa342-{page}.png"))
+            print("Verified the paired diary on the device:", entry["id"])
+        else:
+            state = flow.service.learning_workspace(chat)["plans"][0]
+            assert len(state["attempts"]) == 1
+            for theme in ("light", "dark", "today"):
+                (root / f"android-learning-{theme}.png").write_bytes(
+                    run("adb", "exec-out", "run-as", pkg, "cat", f"cache/qa342-learning-{theme}.png")
+                )
+            print(
+                "real phone, relay cipher, PC database: one attempt persisted", flush=True
             )
-        print(
-            "real phone, relay cipher, PC database: one attempt persisted", flush=True
-        )
-        flow.service.learning_action(
-            dict(type="create", operation_id="qa-private", template="ai-infra")
-        )
-        visible = flow.service.mobile_learning_workspace([created["plans"][0]["id"]])
-        assert [p["id"] for p in visible["plans"]] == [created["plans"][0]["id"]]
-        assert not flow.service.mobile_learning_workspace([])["plans"]
-        print("unshared and revoked plans absent", flush=True)
+            flow.service.learning_action(
+                dict(type="create", operation_id="qa-private", template="ai-infra")
+            )
+            visible = flow.service.mobile_learning_workspace([created["plans"][0]["id"]])
+            assert [p["id"] for p in visible["plans"]] == [created["plans"][0]["id"]]
+            assert not flow.service.mobile_learning_workspace([])["plans"]
+            print("unshared and revoked plans absent", flush=True)
     finally:
         stop.set()
         thread.join(10)

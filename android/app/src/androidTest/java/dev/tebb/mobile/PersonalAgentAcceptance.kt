@@ -15,6 +15,7 @@ class PersonalAgentAcceptance : Instrumentation() {
     private var learning = false
     private var live = false
 
+    private var diaryUi = false
     private var memoryUi = false
     private var memoryHome = false
     private var capturePages = false
@@ -30,6 +31,7 @@ class PersonalAgentAcceptance : Instrumentation() {
     }
 
     override fun onCreate(arguments: Bundle?) {
+        diaryUi = arguments?.getString("diaryUi") == "true"
         memoryUi = arguments?.getString("memoryUi") == "true"
         memoryHome = arguments?.getString("memoryHome") == "true"
         learning = arguments?.getString("learning") == "true"
@@ -47,7 +49,7 @@ class PersonalAgentAcceptance : Instrumentation() {
     }
 
     private fun waitFor(value: String): AccessibilityNodeInfo {
-        val deadline = SystemClock.elapsedRealtime() + if (learning) 60000 else 8000
+        val deadline = SystemClock.elapsedRealtime() + if (learning || diaryUi) 60000 else 8000
         do {
             findText(uiAutomation.rootInActiveWindow, value)?.let { return it }
             SystemClock.sleep(100)
@@ -64,6 +66,16 @@ class PersonalAgentAcceptance : Instrumentation() {
         error("控件不可点击：$value")
     }
 
+    private fun fixtureRelay(fixture: JSONObject) = PairedRelay(fixture) { path, body ->
+                    java.net.Socket("127.0.0.1",fixture.getInt("port")).use { socket ->
+                        socket.soTimeout = 10000
+                        val request = JSONObject().put("key",fixture.getString("access")).put("path",path)
+                        if (body != null) request.put("body",body)
+                        socket.getOutputStream().write((request.toString()+"\n").toByteArray())
+                        JSONObject(socket.getInputStream().bufferedReader().readLine())
+                    }
+                }
+
     override fun onStart() {
         val report = Bundle()
         var activity: Activity? = null
@@ -77,6 +89,26 @@ class PersonalAgentAcceptance : Instrumentation() {
             val intent = Intent().setClassName(targetContext, "dev.tebb.mobile.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val screen = startActivitySync(intent) as MainActivity
             activity = screen
+            if (diaryUi) {
+                val fixture = JSONObject(java.io.File(targetContext.cacheDir,"diary-fixture.json").readText())
+                val rows = fixture.getJSONObject("list").getJSONArray("rows")
+                val entry = rows.getJSONObject(0)
+                val detail = fixture.getJSONObject("detail")
+                val relay = fixtureRelay(fixture)
+                runOnMainSync { screen.setContent { WorkspaceTheme {
+                    androidx.compose.material.Surface { androidx.compose.foundation.layout.Column {
+                        DiaryCards(emptyList(),true) { action, request ->
+                            relay.create(action,java.util.UUID.randomUUID().toString(),request)
+                        }
+                    } }
+                } } }
+                waitFor(entry.getString("summary")); capturePage("diary-generated-list")
+                tap(entry.getString("title"))
+                waitFor(detail.getString("body")); waitFor("记录依据")
+                capturePage("diary-generated-detail")
+                report.putString("stream","PASS generated diary list and full entry")
+                finish(Activity.RESULT_OK,report); return
+            }
             if (memoryUi) {
                 checkMemoryNavigation(::capturePage)
                 report.putString("stream", "PASS memory home navigation")
@@ -86,15 +118,7 @@ class PersonalAgentAcceptance : Instrumentation() {
             if (learning) {
                 val file = java.io.File(targetContext.cacheDir, "learning-qa.json")
                 val fixture = JSONObject(file.readText())
-                val relay = PairedRelay(fixture) { path, body ->
-                    java.net.Socket("127.0.0.1",fixture.getInt("port")).use { socket ->
-                        socket.soTimeout = 10000
-                        val request = JSONObject().put("key",fixture.getString("access")).put("path",path)
-                        if (body != null) request.put("body",body)
-                        socket.getOutputStream().write((request.toString()+"\n").toByteArray())
-                        JSONObject(socket.getInputStream().bufferedReader().readLine())
-                    }
-                }
+                val relay = fixtureRelay(fixture)
                 fun send(body: JSONObject,id: String) = relay.create("learning.study",id,JSONObject(body.toString())).getJSONObject("learning")
                 val sample=send(JSONObject().put("type","list"),java.util.UUID.randomUUID().toString())
                 val plan=sample.getJSONArray("plans").getJSONObject(0)

@@ -73,6 +73,13 @@ class HeadlessApp:
         self._mobile_pairing = None
         self._mobile_pairing_lock = threading.Lock()
 
+    def tick_companion_diary(self, stopped):
+        def active():
+            return not stopped() and self.accounts.workspace_active()
+        if active():
+            from desk_companion.memory.companion_diary import run_due
+            run_due(active=active)
+
     @property
     def mobile_pairing(self):
         with self._mobile_pairing_lock:

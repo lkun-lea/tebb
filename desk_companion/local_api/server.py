@@ -43,7 +43,7 @@ RPC_METHODS = frozenset({
     "load_model", "save_model", "test_model",
     "load_model_network", "save_model_network", "load_search_settings", "save_search_settings", "test_search",
     "load_models", "save_model_entry", "delete_model_entry", "use_model",
-    "load_usage", "load_personal_usage", "load_chat_log", "load_memory", "compress_context",
+    "load_usage", "load_personal_usage", "load_chat_log", "load_memory", "load_companion_diary", "set_companion_diary_consent", "compress_context",
     "add_fact", "update_fact", "delete_fact", "delete_memory_turn",
     "connection_status", "github_account_dialog", "load_feishu", "feishu_login", "feishu_logout",
     "load_feishu_agent", "start_feishu_agent", "stop_feishu_agent",
@@ -172,6 +172,8 @@ def _dispatch(method: str, args: dict, preview=False) -> dict:
             return {"ok": False, "error": str(exc)}
     if method in {'agent_cards_workspace', 'learning_workspace', 'learning_action'} and preview:
         return {'ok': False, 'error': '学习记录需要桌面授权'}
+    if method in {'load_companion_diary', 'set_companion_diary_consent'} and preview:
+        return {'ok': False, 'error': '陪伴日记需要当前桌面工作区授权'}
     if method == 'today_board' and preview:
         return {"ok": False, "error": "个人看板需要桌面工作区"}
     if method == 'collaboration_action' and preview:
@@ -186,7 +188,7 @@ def _dispatch(method: str, args: dict, preview=False) -> dict:
             from desk_companion.observability.agent_debug import context
             with context(session=HOST.state.session_id, channel="backend",usage_channel="local"):
                 return target(**kwargs)
-        if method.startswith(("account_","personalization_","terminal_","project_","calendar_reminder_","task_completion_")) or method in {"connection_status", "github_account_dialog", "load_personal_usage","load_onboarding", "complete_onboarding", "save_onboarding_progress", "tebb_operation", "workflow_authoring", "check_automation_execution","load_local_calendar", "change_local_calendar", "calendar_sync_step", "load_schedule", "change_schedule", "load_schedule_week", "load_schedule_month", "inspect_schedule_event", "load_work_board", "change_work_item", "compress_context", "load_chat_log", "load_memory",
+        if method.startswith(("account_","personalization_","terminal_","project_","calendar_reminder_","task_completion_")) or method in {"connection_status", "github_account_dialog", "load_personal_usage","load_onboarding", "complete_onboarding", "save_onboarding_progress", "tebb_operation", "workflow_authoring", "check_automation_execution","load_local_calendar", "change_local_calendar", "calendar_sync_step", "load_schedule", "change_schedule", "load_schedule_week", "load_schedule_month", "inspect_schedule_event", "load_work_board", "change_work_item", "compress_context", "load_chat_log", "load_memory", "load_companion_diary", "set_companion_diary_consent",
                       "load_notebook", "new_notebook", "save_notebook_note", "write_personal_note", "delete_notebook_note",
                       "export_notebook_markdown", "export_notebook_feishu", "open_notebook_file",
                       "reveal_notebook_file", "delete_notebook_file",
@@ -465,19 +467,19 @@ async def _handle_notebook(ws, msg: dict) -> None:
 
 async def scheduled_jobs(host, shutdown, pairing=None):
     """无头客户端也驱动本地定时器，不依赖旧宠物窗口 tick。"""
-    async def periodic(action):
+    async def periodic(action, interval=5):
         while not shutdown.is_set():
             try:await asyncio.to_thread(action)
             except Exception as exc:
                 import logging
                 logging.getLogger(__name__).warning('后台定时扫描未完成：%s',type(exc).__name__)
-            try:await asyncio.wait_for(shutdown.wait(),5)
+            try:await asyncio.wait_for(shutdown.wait(),interval)
             except asyncio.TimeoutError:pass
     from desk_companion.knowledge.wiki_sources import tick as wiki_tick
     actions = [lambda: wiki_tick(cancelled=shutdown.is_set), host.automation.tick, host.calendar_reminders.tick, host.personalization.tick]
     if pairing is not None:
         actions.extend([pairing.restore, pairing.relay_tick])
-    await asyncio.gather(*(periodic(action) for action in actions))
+    await asyncio.gather(periodic(lambda: host.tick_companion_diary(shutdown.is_set), 60), *(periodic(action) for action in actions))
 
 
 async def index_historical_calls(shutdown):

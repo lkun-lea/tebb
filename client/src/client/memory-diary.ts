@@ -23,15 +23,3 @@ export async function readDiary(): Promise<DiaryEntry[]> {
     return entries.sort((a,b) => b.day.localeCompare(a.day) || b.created-a.created);
   } finally { db.close(); }
 }
-
-export async function saveDiary(note: DiaryEntry): Promise<void> {
-  const db = await openDiary();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('entries','readwrite');
-      tx.objectStore('entries').put(note);
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error || Error('日记保存未完成'));
-    });
-  } finally { db.close(); }
-}

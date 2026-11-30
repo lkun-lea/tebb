@@ -21,9 +21,12 @@ class AccountService:
         self._cloud_factory = cloud_factory or PersonalizationCloud
 
     def mobile_active(self):
-        if self.runtime.key == LOCAL:
-            return False
+        return self.runtime.key != LOCAL and self.workspace_active()
+
+    def workspace_active(self):
         state = self.store.read()
+        if self.runtime.key == LOCAL:
+            return state['selected'] == LOCAL
         account = state['accounts'].get(self.runtime.key, {})
         return bool(state['selected'] == self.runtime.key and account.get('session')
                     and account.get('refresh_state') not in {'pending', 'reauth_required'})

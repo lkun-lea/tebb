@@ -15,3 +15,14 @@
 .mh-card textarea,.mh-card input{display:block;width:100%;box-sizing:border-box;padding:10px;margin:12px 0;border:1px solid hsl(var(--border));border-radius:10px;background:hsl(var(--background));color:inherit}.mh-content footer{margin-top:14px;justify-content:flex-end}
 .mh-project{border-block:1px solid hsl(var(--border));padding:12px 4px}.mh-card summary,.mh-project summary{cursor:pointer}.mh-grid .mh-card{position:relative;text-align:left;border-radius:16px;padding-right:36px}.mh-grid strong{display:block;margin-top:6px}.mh-grid svg{position:absolute;right:12px;top:50%;transform:translateY(-50%)}.mh-diary-head img{width:48px;height:48px}.mh-card time{white-space:nowrap}
 @media(max-width:480px){.mh-grid{grid-template-columns:1fr}.mh-content{padding:16px 12px 36px}}
+.mh-diary-head>button{margin-left:auto;border:0;background:var(--mh-soft);padding:8px 14px;border-radius:20px}
+.mh-card .mh-consent{display:flex;align-items:center;gap:10px;min-height:42px}
+.mh-consent input[type=checkbox]{width:18px;margin:0}
+.mh-content .mh-diary-entry{padding:0;overflow:hidden;margin-bottom:12px}
+.mh-diary-entry summary{display:grid;gap:5px;padding:18px 22px;list-style:none}
+.mh-diary-entry summary::marker{content:''}
+.mh-diary-entry summary strong{font-size:18px;line-height:1.4}
+.mh-diary-entry summary span{color:var(--mh-sub);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mh-diary-entry summary:focus-visible{outline-offset:-4px}
+.mh-diary-body{padding:0 22px 18px}.mh-diary-body p,.mh-diary-body blockquote{white-space:pre-wrap;overflow-wrap:anywhere}
+.mh-diary-body blockquote{border-left:2px solid var(--mh-sub);padding-left:12px;margin:8px 0}

@@ -661,6 +661,25 @@ class Bridge:
     def load_memory(self) -> dict:
         return self._host.chat_sessions.load_memory()
 
+    def load_companion_diary(self) -> dict:
+        from desk_companion.memory import companion_diary
+        if not self._host.accounts.workspace_active():
+            raise ValueError('请先切换到当前账号的工作区。')
+        return self._diary_page(companion_diary.consent_options())
+
+    def set_companion_diary_consent(self, conversation, enabled) -> dict:
+        from desk_companion.memory import companion_diary
+        if not self._host.accounts.workspace_active():
+            raise ValueError('请先切换到当前账号的工作区。')
+        conversations = companion_diary.set_consent(conversation, enabled)
+        return self._diary_page(conversations)
+
+    @staticmethod
+    def _diary_page(conversations):
+        from desk_companion.memory.companion_diary import list_entries
+        return dict(entries=[{k:v for k,v in row.items() if k != 'material_sources'} for row in list_entries()],
+                    conversations=conversations)
+
     def compress_context(self) -> dict:
         return self._host.context_compression.compress_context()
 

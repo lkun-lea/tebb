@@ -38,6 +38,17 @@ class AccountApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(value['ok']);self.assertEqual(value['result']['runtime']['key'],'local')
         self.assertNotIn('access_token',json.dumps(value))
 
+    async def test_preview_cannot_read_diary_or_grant_sources(self):
+        for method in ('load_companion_diary', 'set_companion_diary_consent'):
+            with self.subTest(method=method):
+                self.assertFalse(server._dispatch(method, {}, preview=True)['ok'])
+
+    async def test_pending_account_switch_blocks_diary(self):
+        with patch.object(server, 'HOST', self.host), patch.object(self.service, 'workspace_active', return_value=False):
+            self.assertFalse(server._dispatch('load_companion_diary', {})['ok'])
+            self.assertFalse(server._dispatch('set_companion_diary_consent',
+                             dict(conversation='dm-tebb', enabled=True))['ok'])
+
     async def test_real_websocket_keeps_local_process_authentication(self):
         with patch.object(server,'HOST',self.host),patch.object(server,'TOKEN','account-test-token'):
             async with serve(server._handler,'127.0.0.1',0) as running:

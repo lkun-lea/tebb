@@ -545,7 +545,7 @@ class SchedulerApiTests(unittest.IsolatedAsyncioTestCase):
         reminders=[]
         await asyncio.wait_for(scheduled_jobs(SimpleNamespace(automation=SimpleNamespace(tick=tick),
             calendar_reminders=SimpleNamespace(tick=lambda:reminders.append(1)),
-            personalization=SimpleNamespace(tick=lambda:None)), shutdown), 3)
+            tick_companion_diary=lambda stopped:None, personalization=SimpleNamespace(tick=lambda:None)), shutdown), 3)
         self.assertEqual(ticks, [1])
         self.assertLessEqual(len(reminders),1)
 
