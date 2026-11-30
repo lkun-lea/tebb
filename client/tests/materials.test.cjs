@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),ts=require('typescript');
 const React=require('react');
 const {act,create}=require('react-test-renderer');
-function load(name,rpc){const filename=path.resolve(__dirname,'../src/client/'+name+'.tsx');const text=ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;const mod=new Module(filename,module);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));const original=mod.require.bind(mod);mod.require=id=>id==='./api'?{rpc}:original(id);mod._compile(text,filename);return mod.exports;}
+function load(name,rpc){const filename=path.resolve(__dirname,'../src/client/'+name+'.tsx');const text=ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;const mod=new Module(filename,module);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));const original=mod.require.bind(mod);mod.require=id=>id==='./api'?{rpc}:id==='./wiki-sources'?{WikiSources:()=>null}:original(id);mod._compile(text,filename);return mod.exports;}
 const info={port:1,token:'isolated-test'};
 const row={id:'a'.repeat(32),doc_id:'source:a',title:'source',locator:'selected.txt',kind:'local',revision:'revision',project_id:'',freshness:'current',indexed:true,index_version:'b'.repeat(64)};
 const page={ok:true,sources:[row],projects:[{id:'p',name:'Project'}]};

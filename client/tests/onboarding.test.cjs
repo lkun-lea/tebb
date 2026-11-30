@@ -63,17 +63,14 @@ test('narrow, scrolled and resized viewport placement stays inside the window',(
     assert(box.left>=12);assert(box.left+box.width<=width-12);assert(box.top>=12);assert(box.top+180<=height-12);
   }
 });
-test('actual settings produce a secret-free guide snapshot and invalidate successful tests on edit',async()=>{
+test('settings keep the key field private and omit the removed setup guide',async()=>{
   const {SettingsPane}=load('settings.tsx');let view,snapshot,releaseTest;
   const props={model:{ok:true,base_url:'https://example.com/v1',model:'test',has_key:true},models:[],editingId:'m1',modelError:'',notice:'',persona:'',personaError:'',personaNotice:'',busy:false,keyEpoch:0,dark:true,photo:false,bgError:'',onToggleTheme(){},onPickFile(){},onClearBackground(){},onSave(){},onTest:()=>new Promise(resolve=>releaseTest=resolve),onEdit(){},onDelete(){},onSavePersona(){},onOpenGuide(){},onSetupChange:value=>snapshot=value};
-  act(()=>{view=create(React.createElement(SettingsPane,props));});assert.equal(snapshot.saved,true);assert.equal(snapshot.tested,false);
-  let pending;act(()=>{pending=view.root.findByProps({'data-model-test':true}).props.onClick();});
-  await act(async()=>{releaseTest(true);await pending;});assert.equal(snapshot.tested,true);
-  act(()=>view.root.findByProps({'data-model-key':true}).props.onChange({target:{value:'secret-never-in-guide'}}));
-  assert.equal(snapshot.saved,false);assert.equal(snapshot.tested,false);assert(!JSON.stringify(snapshot).includes('secret-never'));
-  act(()=>{view.root.findByProps({'data-model-test':true}).props.onClick();});
-  act(()=>view.root.findByProps({'data-model-name':true}).props.onChange({target:{value:'changed'}}));
-  await act(async()=>{releaseTest(true);});assert.equal(snapshot.tested,false);assert.equal(snapshot.saved,false);
+  act(()=>{view=create(React.createElement(SettingsPane,props));});
+  act(()=>view.root.findByProps({'data-model-key':true}).props.onChange({target:{value:'fixture-secret'}}));
+  assert.equal(view.root.findByProps({'data-model-key':true}).props.type,'password');
+  assert.equal(snapshot,undefined);
+  assert.equal(view.root.findAll(node=>node.type==='button' && node.children.includes('继续引导')).length,0);
   act(()=>view.unmount());
 });
 
