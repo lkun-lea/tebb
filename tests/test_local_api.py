@@ -36,7 +36,12 @@ class LocalApiTests(unittest.IsolatedAsyncioTestCase):
             updated = (await client.post(url, json=dict(method='today_board', args=dict(preferences=prefs)))).json()
             self.assertTrue(updated['ok'], updated)
             after = (await client.post(url, json=request)).json()['result']
-            self.assertEqual(after['preferences']['evening'], prefs['evening'])
+            # 0.5.0 早晚报偏好新增 personal_sources/enabled 开关，产品会持久化默认值；
+            # 先核对原字段保持不变，再核对新增开关为布尔值且确实被持久化。
+            for key, value in prefs['evening'].items():
+                self.assertEqual(after['preferences']['evening'][key], value)
+            for key in ('personal_sources', 'enabled'):
+                self.assertIsInstance(after['preferences']['evening'][key], bool)
 
     async def test_reminder_and_completion_rpc_keep_authentication_and_bypass_model_turn_lock(self):
         from contextlib import nullcontext
@@ -1928,7 +1933,7 @@ class LocalApiTests(unittest.IsolatedAsyncioTestCase):
                 input_cny_per_mtok=1, output_cny_per_mtok=2)}))['ok'])
             self.assertEqual((await rpc('load_model'))['output_cny_per_mtok'], 2.0)
             self.assertEqual(envconf.parse_env_file()['ATLAS_API_KEY'], 'PRIVATE_RPC_KEY')
-            def transport(timeout):
+            def transport(timeout, policy=None):
                 return httpx.Client(timeout=timeout, transport=httpx.MockTransport(lambda _: httpx.Response(200,
                     json=dict(choices=[dict(index=0, finish_reason='stop', message=dict(role='assistant', content='pong'))]))))
             with patch.object(model_network, 'http_client', side_effect=transport):
@@ -1941,7 +1946,8 @@ class LocalApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse((await rpc('save_persona', {'payload': dict(persona='rejected', max_steps=3, nudge_enabled=True)}))['ok'])
             self.assertEqual(state.state_path().read_bytes(), saved)
             self.host.conversation.running = False
-            self.assertEqual((await rpc('load_model_network'))['mode'], 'system')
+            # 模型请求默认直连（d31164a / Fixes #360），未显式保存网络策略时为 direct。
+            self.assertEqual((await rpc('load_model_network'))['mode'], 'direct')
             result = await rpc('save_model_network', {'payload': dict(mode='custom', proxy_url='http://localhost:7890', password='PRIVATE_PROXY_KEY')})
             self.assertTrue(result['has_password'])
             self.assertEqual((await rpc('load_model_network'))['proxy_url'], 'http://localhost:7890')

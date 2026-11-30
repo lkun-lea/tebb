@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "dist"
 REPO = "https://github.com/lkun-lea/tebb"
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 DOWNLOAD = f"{REPO}/releases/download/v{VERSION}/tebb-{VERSION}-windows-x64.zip"
 POSTS = engineering.POSTS + [
     ("review-duration", "产品故事", "一次方案评审，为什么要等你选 45 分钟？", "看 Windows 开发版怎样把一个缺少条件的任务带回原会话。", [
@@ -22,6 +22,11 @@ POSTS = engineering.POSTS + [
         ("完整解压便携包", "下载 Windows x64 ZIP，在 Windows 10 或 11 上完整解压，保留 tebb.exe 旁的 runtime 文件夹，再启动 tebb.exe。客户端需要 WebView2 Runtime，便携包已包含 Python 运行环境。"),
         ("连接自己的模型", "在模型设置中填写模型服务地址、模型 ID 和该服务签发的 API Key，保存后选为聊天模型。先发一条普通问题确认可以收到回复。要让伙伴调用工具，请选用支持工具调用的模型。"),
         ("试一次有来源的提问", "打开伙伴聊天，附上一份你愿意交给所选模型处理的说明文档，问：“请列出这份说明中提到的三个步骤。”对照原文看看答案，再追问其中一个步骤。只有确实需要读写目录时，再授权对应的项目。")], "blob/main/docs/GETTING_STARTED.md"),
+    ("release-0-5-0", "版本手记", "v0.5.0，从学习计划到每日回顾", "把学习阶段排进日程，让陪伴留下记录，按自己的时间收到早晚报。", [
+        ("把学习安排进日程", "在主聊或伙伴入口生成学习路线卡片，把每个学习阶段排进日程。关掉窗口再打开，仍能回看当初的安排。"),
+        ("留住陪伴的记录", "在陪伴日记里打开自动记录，随时查看内容来源。刷新页面或重启后，已经记下的片段仍在。"),
+        ("按时收到早晚报", "按自己的时间和内容偏好设置早晚报。Windows 在后台运行时，到点汇总获准使用的本地资料，送到你的主聊，同一期不会重复投递。电脑关机或后台退出时无法到点执行；飞书外发需要另行授权。"),
+        ("升级前先备份", "Windows 10 / 11 x64 需要 WebView2 Runtime。安装版运行 setup.exe，便携版完整解压 ZIP 后启动 tebb.exe。升级前退出旧版并备份数据目录，默认数据位于 %LOCALAPPDATA%/DeskCompanion。安装版与便携包的 SHA256 见正式 Release 随附清单。")], "releases/tag/v0.5.0"),
     ("release-0-4-1", "版本手记", "v0.4.1，让对话更清晰", "新对话先保留为草稿，流式回复保留已收到的片段，飞书连接由你确认。", [
         ("先写草稿，发送时建立会话", "点击新对话后可以先写下想法，普通对话在首次发送时进入列表。暂时切页后可以回到当前窗口继续写；关闭窗口前，仍建议先保存重要内容。"),
         ("看得见回复的真实进度", "这一版修复了流式正文被后续刷新覆盖的问题。已经收到的片段会保留，中断时可以看到实际状态，再决定是否继续。"),
@@ -47,6 +52,8 @@ def cards(posts, prefix):
         if slug in engineering.STEPS:
             label = 'Android · Windows · ECS' if slug == 'android-super-agent' else 'POST → SSE'
             visual = f'<div class="tech-cover">{label}</div>'
+        elif slug == "release-0-5-0":
+            visual = f'<img src="{prefix}assets/release-0-5-0.webp" alt="" loading="lazy">'
         elif slug == "release-0-4-1":
             visual = f'<img src="{prefix}assets/release.webp" alt="" loading="lazy">'
         elif slug == "getting-started":
@@ -72,9 +79,9 @@ def build():
 <figure class="scene"><a id="zoom" href="assets/notes-1.webp" aria-label="放大当前实机画面"><img id="demo" src="assets/notes-1.webp" width="1440" height="927" fetchpriority="high" alt="Windows 笔记卡与当前会话草稿"></a><figcaption><span>Windows 开发版实机 · <span id="step">找到笔记卡</span></span><span class="controls"><button hidden id="play">播放演示</button><button hidden id="next">下一帧</button></span></figcaption></figure><script defer src="assets/demo.js"></script></div></section>"""
     home = hero + '<section class="section"><h2>在项目里，伙伴能做什么？</h2><div class="features">' + ''.join(
         f'<div><h3>{title}</h3><p>{desc}</p></div>' for title, desc in [
-            ("一起读资料", "把文档带进聊天，追问来源，把有用的结论收藏到笔记。"),
-            ("一起改文件", "给项目目录授权，让伙伴修改文件、运行验证，再查看差异与输出。"),
-            ("一起分工", "和一位伙伴深入讨论，或在群里 @ 不同伙伴，一起完成研究与写作。")]
+            ("把学习排进日程", "生成学习路线卡片，把每个阶段安排进日程，随时回看原来的安排。"),
+            ("留住陪伴记录", "让伙伴自动记下陪伴片段，查看来源，刷新和重启后仍能回看。"),
+            ("按时收到早晚报", "按自己的时间和内容偏好，在后台到点汇总本地资料送到主聊。")]
     ) + '</div></section><section class="section"><div class="heading"><h2>官方博客</h2><a href="blog/index.html">全部文章 →</a></div>' + cards(POSTS[:2] + [POSTS[-2]], '') + '</section>'
     write("index.html", page("产品介绍", "tebb 本地优先的 AI 伙伴工作区，下载 Windows 版或查看开源代码。", home, "", "product"))
     categories = [("全部文章", ""), ("工程笔记", "engineering"), ("产品故事", "stories"), ("使用指南", "guides"), ("版本手记", "releases")]
@@ -90,6 +97,8 @@ def build():
             body += f'<figure class="diagram"><figcaption>消息与回执的传递顺序</figcaption><ol>{rows}</ol></figure>'
         if slug == "getting-started":
             body += f'<div class="actions"><a class="primary" href="{DOWNLOAD}">下载 v{VERSION} 便携包</a></div>'
+        if slug == "release-0-5-0":
+            body += '<img class="poster" src="../../assets/release-0-5-0.webp" alt="tebb v0.5.0 官方版本插画">'
         if slug == "release-0-4-1":
             body += '<img class="poster" src="../../assets/release.webp" alt="tebb v0.4.1 官方版本插画">'
         body += ''.join(f'<h2>{heading}</h2><p>{text}</p>' for heading,text in sections)

@@ -86,7 +86,7 @@ class Fixture(BaseHTTPRequestHandler):
             cap=next((v['capability'] for v in values if isinstance(v,dict) and v.get('capability')),None)
             node=next((v['node'] for v in values if isinstance(v,dict) and v.get('node')),None)
             definition=next((v['definition'] for v in values if isinstance(v,dict) and v.get('definition')),None)
-            if 'start_background_task' in available:delta=tool('start_background_task',dict(instructions=spec['prompt'],strategy='direct'))
+            if 'start_background_task' in available:delta=tool('start_background_task',dict(instructions=spec['prompt'],strategy='direct',steps=[dict(action='发现能力目录并搭建文字提取工作流草稿',outcome='保存含 trigger→extract 的工作流草稿',effect='write')]))
             elif 'workflow_catalog' not in invoked:delta=tool('workflow_catalog',dict(payload={}))
             elif not cap:delta=tool('capability_save',dict(payload=dict(name='合成文字提取'+uuid.uuid4().hex[:8],kind='ai',template=dict(prompt='提取条目：{{input.text}}',model_id=''),parameters=dict(text=''))))
             elif not node:delta=tool('capability_instantiate',dict(payload=dict(id=cap['id'],version=cap['version'],node_id='extract',arguments=dict(text='{{trigger.text}}'),position=dict(x=300,y=0))))
