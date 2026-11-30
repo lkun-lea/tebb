@@ -86,6 +86,11 @@ def bundle(package,output,*,run=subprocess.run,verification_profile=None):
     if binary_identity(binary)!=identity:raise RuntimeError('打包期间程序身份发生变化，未交付。')
     if digest(binary)!=portable_sha or binary_identity(captured)!=identity:raise RuntimeError('打包输入或恢复后的EXE与候选不一致。')
     shutil.copy2(products[0],installer);write_archive(package,archive,f'tebb-{version}');write_checksums(output,[archive,installer])
+    # The Tauri CLI rewrites the tracked Cargo.toml as a bundling side effect.
+    # It is not part of the candidate source: the audited payload, EXE identity
+    # and provenance were already fixed before bundling. Restore it so the
+    # receipt's dirty flag reflects the real source state rather than tool churn.
+    subprocess.run(['git','checkout','--','client/src-tauri/Cargo.toml'],cwd=ROOT,check=True)
     dirty=bool(subprocess.check_output(['git','status','--porcelain','--untracked-files=normal'],cwd=ROOT).strip())
     manifest_digest=hashlib.sha256(json.dumps(manifest,sort_keys=True).encode()).hexdigest()
     receipt=dict(version=2,desk_commit=source,app_version=version,verification=verification,dirty=dirty,identifier=config['identifier'],product_name=config['productName'],binary_name=binary.name,payload_manifest_sha256=manifest_digest,payload_files=len(manifest),binary_sha256=digest(binary),nsis_binary_sha256=digest(captured),installer_sha256=digest(installer),

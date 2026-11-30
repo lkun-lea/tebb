@@ -97,13 +97,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run --locked python scripts/bundle_release.py --runtime-package "$env:RUNNER_TEMP/tebb-runtime" --prepare-only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host '=== DIAGNOSTIC: git status before installer build ==='
-          git status --porcelain --untracked-files=normal
-          git diff -- client/src-tauri/Cargo.toml
-          Write-Host '=== END DIAGNOSTIC ==='
-          # pnpm tauri build rewrites tracked manifests as a build side effect.
-          # Restore them so the candidate receipt reflects source state, not tool churn.
-          git checkout -- client/src-tauri/Cargo.toml
           uv run --locked python scripts/bundle_installer.py --runtime-package "$env:RUNNER_TEMP/tebb-runtime" --output .ci-output/distribution
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $archive = Get-ChildItem .ci-output/distribution/tebb-*-windows-x64.zip
