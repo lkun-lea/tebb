@@ -50,6 +50,8 @@ client/public/Core/
 # Explicitly prepared, pinned official skills and local custom skills.
 /skills/
 /.ci-skills/
+# Release candidate build artifacts (must not mark the checkout dirty)
+/.ci-output/
 /.dev-team/
 /account-control/
 /accounts/
