@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {WorkspaceDialog} from './workspace-dialog';
 
-type Period = {time:string; focus:string; keywords?:string; frequency?:string; enabled?:boolean};
+type Period = {time:string; focus:string; keywords?:string; frequency?:string; enabled?:boolean; personal_sources?:boolean};
 type Slot = 'morning'|'evening';
 export type Preferences = {version:number; project:string; morning:Period; evening:Period};
 const frequencies = {daily:'每天',weekdays:'工作日',weekends:'周末'} as const;
@@ -66,7 +66,7 @@ export function BriefPreferences({draft,projects,busy,error,change,cancel,save}:
       <fieldset disabled={busy}>
         <div className="brief-switch" role="group" aria-label="简报时段">{(['morning','evening'] as const).map(id=><button key={id} type="button" aria-pressed={slot===id} onClick={()=>setSlot(id)}>{id==='morning'?'早间简报':'晚间简报'}</button>)}</div>
         <section className="brief-content"><h3><label htmlFor="brief-words">内容偏好</label></h3>
-          <p>从待答任务和项目进展中筛选你关心的内容。多个关注词用空格分开。</p>
+          <p>多个关注词用空格分开，适用于本期简报的各项来源。</p>
           <div className="brief-keywords"><textarea id="brief-words" maxLength={2000} value={words} placeholder="添加你关注的内容" onChange={e=>update({keywords:e.target.value})}/><small>{words.length} / 2000</small></div>
           <div className="brief-chips" aria-label="推荐关注词">{suggestions.map(word=><button key={word} type="button" aria-pressed={words.split(/\s+/).includes(word)} onClick={()=>toggleSuggestion(word)}>{words.split(/\s+/).includes(word)?'✓':'＋'} {word}</button>)}</div>
         </section>
@@ -75,6 +75,7 @@ export function BriefPreferences({draft,projects,busy,error,change,cancel,save}:
           <button type="button" className="brief-time-row" disabled={!enabled} onClick={()=>setPicking(true)}><span>推送时间</span><span>{frequencies[frequency as keyof typeof frequencies]} {period.time}　›</span></button>
         </div></section>
         <details className="brief-options"><summary>项目、内容来源与周期</summary>
+          <label><input type="checkbox" checked={period.personal_sources!==false} onChange={e=>update({personal_sources:e.target.checked})}/>汇入主聊和所选项目的近期对话、当天本地日程与可用记忆</label>
           <label>关注项目<select value={draft.project} onChange={e=>change({...draft,project:e.target.value})}><option value="">选择项目</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <div role="group" aria-label="关注内容">{Object.entries(focusOptions).map(([id,name])=><button key={id} type="button" aria-pressed={period.focus===id} onClick={()=>update({focus:id})}>{name}</button>)}</div>
           <div role="group" aria-label="周期">{Object.entries(frequencies).map(([id,name])=><button key={id} type="button" aria-pressed={frequency===id} onClick={()=>update({frequency:id,enabled})}>{name}</button>)}</div>

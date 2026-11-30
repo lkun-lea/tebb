@@ -45,17 +45,21 @@ def due_slots(board, now):
         yield slot, key
 
 
-def update_reports(board, now, questions, events, due):
+def update_reports(state, board, now, questions, events, due):
     day = now.strftime('%Y-%m-%d')
     reports = board.setdefault('reports', {})
     for slot, key in due.items():
         config = board['preferences'][slot]
         pending = [dict(title=q['prompt'], conversation=q['conversation'], source=q['run']) for q in questions]
         recent = [event for event in events if 0 <= now.timestamp() - event['time'] < 86400]
-        rows = {'questions': pending, 'project': recent, 'both': pending + recent}[config['focus']]
-        terms = config.get('keywords', '').casefold().split()
-        if terms:
-            rows = [row for row in rows if any(term in row['title'].casefold() for term in terms)]
+        focused = {'questions': pending, 'project': recent, 'both': pending + recent}[config['focus']]
+        if config.get('personal_sources', True):
+            from desk_companion.planning.personal_brief import personal_rows
+            rows = personal_rows(state, board['preferences']['project'], now, slot, focused,
+                                 config.get('keywords', ''), board.get('dismissed_cards', {}))
+        else:
+            terms = config.get('keywords', '').casefold().split()
+            rows = [row for row in focused if not terms or any(term in row['title'].casefold() for term in terms)]
         report = dict(slot=slot, date=day, generated=int(now.timestamp()), rows=rows[:8])
         reports[key] = report
     for key in sorted(reports)[:-28]:
@@ -95,7 +99,10 @@ def project_board(state, questions, preferences, scheduled, now, feedback=None):
             enabled = period.get('enabled', frequency != 'off')
             if not isinstance(enabled, bool):
                 raise ValueError('请选择有效的简报开关。')
-            next_config[slot] = dict(enabled=enabled, time=period['time'], focus=period['focus'], keywords=words.strip(),
+            personal = period.get('personal_sources', True)
+            if not isinstance(personal, bool):
+                raise ValueError('请选择个人日报的资料范围。')
+            next_config[slot] = dict(personal_sources=personal, enabled=enabled, time=period['time'], focus=period['focus'], keywords=words.strip(),
                                      frequency=frequency)
         board['preferences'] = config = next_config
     events = timeline(state, config['project'])
@@ -130,10 +137,18 @@ def project_board(state, questions, preferences, scheduled, now, feedback=None):
             form = forms.get(question['run'])
             if form and form['version'] == question['version']:
                 question['form'] = form
-    due = dict(due_slots(board, now))
-    update_reports(board, now, questions, events, due)
+    due = dict(due_slots(board, now)) if scheduled else {}
+    update_reports(state, board, now, questions, events, due)
     visible = {r['slot']: dict(r, rows=prioritize(row for row in r['rows'] if row['source'] not in hidden))
                for r in board['reports'].values() if r['date'] == day and day+':'+r['slot'] not in hidden}
+    from desk_companion.planning.personal_brief import summary
+    for slot, report in visible.items():
+        if any('kind' in row for row in report['rows']):
+            report['summary'] = summary(report['rows'])
+            if slot in due:
+                board['reports'][due[slot]]['summary'] = report['summary']
+        else:
+            report.pop('summary', None)
     if (due or feedback) and any(chat['id'] == 'dm-tebb' for chat in state.get('conversations', [])):
         for slot, label in [('morning', '早报'), ('evening', '晚报')]:
             ident = f'brief-{day}/{slot}'
@@ -169,7 +184,7 @@ def attach_mobile_board(state, history, now=None):
         sections = {}
         for slot, rows in sources.items():
             visible = [dict(title=r['title'][:160], time=r.get('time'), source=r['source'])
-                       for r in rows if r['conversation'] == chat['id']][:6]
+                       for r in rows if r['conversation'] == chat['id'] and r.get('kind') not in ('calendar','memory')][:6]
             if visible:
                 sections[slot] = visible
         receipt = latest_receipt(state, chat['id'])

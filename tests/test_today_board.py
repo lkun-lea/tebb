@@ -17,6 +17,7 @@ class TodayBoardTests(unittest.TestCase):
         run = self.flow.send('反馈测试')
         self.flow.finish(run['id'], [self.flow.control('request_clarification', question='需要多少分钟？')])
         now = self.start.replace(hour=9)
+        self.service.today_board(scheduled=True, now=now)
         before = self.service.today_board(now=now)
         self.assertTrue(before['questions'])
         for reason in ('irrelevant', 'incorrect', 'duplicate'):
@@ -41,11 +42,15 @@ class TodayBoardTests(unittest.TestCase):
 
     def test_preferred_words_reorder_next_projection_and_new_report(self):
         from desk_companion.planning.today import project_board
-        state = dict(projects=[], runs=[dict(id='a'), dict(id='b')])
+        from desk_companion.planning.today import defaults
+        config = defaults()
+        config['morning']['focus'] = 'questions'
+        state = dict(projects=[], runs=[dict(id='a'), dict(id='b')], today_board=dict(preferences=config))
         questions = [dict(run=key, conversation='chat', title=title, prompt=title)
                      for key, title in [('a','日常安排'), ('b','课程复习')]]
         before = self.start
         project_board(state, questions, None, False, before, dict(source='a', reason='adjust', words='课程'))
+        project_board(state, questions, None, True, before.replace(hour=9))
         board = project_board(state, questions, None, False, before.replace(hour=9))
         self.assertEqual([q['run'] for q in board['questions']], ['b','a'])
         self.assertEqual([r['source'] for r in board['reports'][0]['rows']], ['b','a'])
@@ -87,6 +92,7 @@ class TodayBoardTests(unittest.TestCase):
 
     def test_generated_board_can_be_read_while_another_connection_holds_write_lock(self):
         due = self.start.replace(hour=21)
+        self.service.today_board(scheduled=True, now=due)
         board = self.service.today_board(now=due)
         self.assertEqual(len(board["reports"]), 2)
         with transaction(self.service.path):
@@ -172,6 +178,7 @@ class TodayBoardTests(unittest.TestCase):
         config['evening'] = dict(time='18:00', focus='both', keywords='材料 预算')
         self.service.today_board(config, now=self.start)
         evening = self.start.replace(hour=18)
+        self.service.today_board(scheduled=True, now=evening)
         reports = self.service.today_board(now=evening)['reports']
         self.assertEqual(len(reports), 2)
         self.assertEqual(reports[0]['rows'], [])
@@ -189,7 +196,9 @@ class TodayBoardTests(unittest.TestCase):
         self.assertEqual(saved['morning']['time'], '08:45')
         self.assertEqual(len(saved['morning']['keywords']), 2000)
         saved['morning']['enabled'] = True
-        reopened = self.service.today_board(saved, now=morning)
+        self.assertEqual(self.service.today_board(saved, now=morning)['reports'], [])
+        self.service.today_board(scheduled=True, now=morning)
+        reopened = self.service.today_board(now=morning)
         self.assertEqual([r['slot'] for r in reopened['reports']], ['morning'])
 
     def test_weekend_schedule_and_disabled_slot(self):
@@ -199,4 +208,53 @@ class TodayBoardTests(unittest.TestCase):
         weekday = self.service.today_board(config, now=self.start)
         self.assertEqual(weekday['reports'], [])
         saturday = self.start + timedelta(days=2)
+        self.service.today_board(scheduled=True, now=saturday)
         self.assertEqual([r['slot'] for r in self.service.today_board(now=saturday)['reports']], ['morning'])
+
+    def test_personal_sources_have_independent_time_and_sharing_boundaries(self):
+        from unittest.mock import patch
+        from desk_companion.planning.today import attach_mobile_board, defaults, project_board
+        from desk_companion.memory.memory_selection import select
+        now = self.start.astimezone().replace(hour=16)
+        chats = [dict(id=cid, title=cid, project_id=project)
+                 for cid, project in [('dm-tebb',''), ('selected','p'), ('unselected','q')]]
+        def msg(key, chat, days=0):
+            return dict(id=key, sender='user', conversation=chat, text=key,
+                        created=(now+timedelta(days=days)).timestamp())
+        events = {key:dict(summary=key, start=(now+timedelta(days=days)).isoformat(),
+                           end=(now+timedelta(days=days,hours=1)).isoformat())
+                  for key, days in [('local-today',0),('local-tomorrow',1)]}
+        events['undated'] = dict(summary='unknown date')
+        config = defaults()
+        config['project'] = 'p'
+        state = dict(conversations=chats, projects=[dict(id='p',name='P')], runs=[], today_board=dict(preferences=config),
+                     messages=[msg('owner','dm-tebb'),msg('yesterday','selected',-1),msg('future','selected',1),
+                               msg('other','unselected'),msg('old','selected',-3)],local_calendar_events=events)
+        facts = [dict(id='owner-fact', text='private owner fact', scope='user'),
+                 dict(id='expired', text='expired', expires=(now-timedelta(days=1)).isoformat()),
+                 dict(id='other-memory', text='other', scope='conversation', owner='unselected'),
+                 dict(id='revoked', text='revoked', state='revoked')]
+        before = project_board(state, [], None, False, now)
+        self.assertEqual(before['reports'], [])
+        with patch('desk_companion.planning.personal_brief.select',
+                   side_effect=lambda scope,now:select(scope, now=now, items=facts)):
+            project_board(state, [], None, True, now)
+        report, = state['today_board']['reports'].values()
+        self.assertEqual({r['source'] for r in report['rows']}, {'owner','yesterday','owner-fact','local-today'})
+        self.assertEqual(state['messages'][-1]['brief'],report)
+        mobile = [dict(id='selected')]
+        attach_mobile_board(state,mobile,now)
+        self.assertEqual([r['source'] for r in mobile[0]['today']['sections']['morning']],['yesterday'])
+        self.assertNotIn('private owner fact',str(mobile))
+        self.assertNotIn('local-today',str(mobile))
+    def test_opt_out_keeps_existing_focus_without_reading_personal_sources(self):
+        from unittest.mock import patch
+        now = self.start.replace(hour=9)
+        prefs = self.service.today_board(now=self.start)['preferences']
+        prefs['morning']['personal_sources'] = False
+        self.service.today_board(prefs, now=self.start)
+        with patch('desk_companion.planning.personal_brief.personal_rows', side_effect=AssertionError('source read')):
+            self.service.today_board(scheduled=True, now=now)
+        report, = self.service.today_board(now=now)['reports']
+        self.assertEqual(report['rows'], [])
+        self.assertFalse(self.service.today_board(now=now)['preferences']['morning']['personal_sources'])

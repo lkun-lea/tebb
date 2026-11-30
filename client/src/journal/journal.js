@@ -275,7 +275,10 @@ class TodayJournal {
     for(const section of data.sections || []){
       const a=card('今日手记',section.title,section.key);
       if(!section.rows.length)make(a,'p','jr-context',section.empty || '暂无符合偏好的记录。');
-      for(const row of section.rows)button(a,row.title,()=>this.action({type:'source',conversation:row.conversation,run:row.source}));
+      for(const row of section.rows){
+        if(row.conversation)button(a,row.title,()=>this.action({type:'source',conversation:row.conversation,run:row.run ?? row.source}));
+        else make(a,'p','jr-context',row.title);
+      }
     }
   }
 }

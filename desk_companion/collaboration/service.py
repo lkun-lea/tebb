@@ -1538,16 +1538,12 @@ class Collaboration:
         if preferences is None and feedback is None:
             state = read_snapshot(self.path)
             board = state.get('today_board')
-            if board is None and scheduled:
-                return None
-            if board is not None and not any(due_slots(board, now)):
+            if board is not None and (not scheduled or not any(due_slots(board, now))):
                 if scheduled:
                     return None
                 return project_board(state, self._mobile_questions(state), None, False, now)
 
         with self.lock, transaction(self.path) as (state, _):
-            if scheduled and 'today_board' not in state:
-                return None
             return project_board(state, self._mobile_questions(state), preferences, scheduled, now, feedback=feedback)
 
     def _loop(self):
