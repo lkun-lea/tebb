@@ -52,6 +52,7 @@ client/public/Core/
 /.ci-skills/
 # Release candidate build artifacts (must not mark the checkout dirty)
 /.ci-output/
+/.ci-atlas/
 /.dev-team/
 /account-control/
 /accounts/
