@@ -1,4 +1,5 @@
 import { HistoryDismiss } from './history-dismiss';
+import {LearningChallenge} from './learning-challenge';
 import {AgentCards} from './agent-cards';
 import { ExecutionPlanCard } from './execution-plan-card';
 import { BriefMessage } from './brief-message';
@@ -111,6 +112,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
   const [modelChoices, setModelChoices] = useState<Record<string,string>>({});
   const [sampling, setSampling] = useState({ reasoning_effort: "high", temperature: 0.7, top_p: 1 });
   const [target, setTarget] = useState("");
+  const [learningPlan,setLearningPlan]=useState("");
   const [updateRun, setUpdateRun] = useState("");
   const [focusedRun, setFocusedRun] = useState("");
   const [automatic, setAutomatic] = useState(false);
@@ -503,7 +505,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
               </Meta>
             </div></article></Fragment>;
           })}
-          {backend && backend.scope !== 'collaboration' && real && !editingDraft && <AgentCards key={backend.token+conversation.id} info={backend} conversation={conversation.id} sourceTitle={conversation.title}/>}
+          {backend && backend.scope !== 'collaboration' && real && !editingDraft && <AgentCards key={backend.token+conversation.id} info={backend} conversation={conversation.id} sourceTitle={conversation.title} onPlan={setLearningPlan}/>}
           {cloud.cacheError && <p role="alert">{cloud.cacheError}</p>}
           {cloud.connectionError && (!localOnly && (showCloud || !!conversation.cloud_activity)) && <p role="status">{cloud.connectionError} · 将自动重连</p>}
           <div ref={end} />
@@ -586,6 +588,7 @@ export function ChatPrototype({ noteDraftPort, standalone = false, live, compose
         const id = deleting; if (await sendAction({ type: "delete_conversation", id })) { setDeleting(""); setDrafts(old => { const next = { ...old }; delete next[id]; return next; }); setUpdateRun(""); setTarget(""); setArtifactId(""); }
       }}>确认删除</button></footer></div></Modal>}
     {renaming && <Modal title="重命名群聊" onClose={() => setRenaming("")}><form className="cp-form" onSubmit={async event => { event.preventDefault(); if (await sendAction({ type: "rename_conversation", id: renaming, title: renameText })) setRenaming(""); }}><label>群名称<input value={renameText} maxLength={40} onChange={event => setRenameText(event.target.value)} /></label>{live?.error && <p role="alert">{live.error}</p>}<footer><button type="button" className="cp-button" onClick={() => setRenaming("")}>取消</button><button className="cp-button cp-primary" disabled={live?.busy || !renameText.trim()}>保存名称</button></footer></form></Modal>}
+    {learningPlan&&backend&&<Modal title="学习路线" onClose={()=>setLearningPlan('')}><LearningChallenge info={backend} initialPlan={learningPlan}/></Modal>}
     {discardDraft&&<Modal title="放弃新对话草稿？" onClose={()=>setDiscardDraft(false)}><div className="cp-form"><p>{newConversation.draft?.attempt?'首条消息结果尚未确认，后台可能已接收。放弃只关闭本地草稿，不取消可能已开始的任务；建议先读取列表核对。':'放弃后清除这份未发送草稿，已有对话保持不变。'}</p><footer><button className="cp-button" onClick={()=>setDiscardDraft(false)}>保留草稿</button><button className="cp-button cp-primary" onClick={clearNewDraft}>确认放弃草稿</button></footer></div></Modal>}
     {groupOpen && <GroupForm editing={editingGroup} agents={state.agents} projects={projects} projectId={groupProject} real={real} actionError={live?.error} busy={live?.busy} onClose={() => setGroupOpen(false)} onCreate={async (title, members, goal, project_id) => { if (await sendAction({ type: "group", id: editingGroup?.id, title, members, goal, project_id })) { if(!editingGroup)newConversation.hide();setGroupOpen(false); setTarget(""); setUpdateRun(""); } }} />}
     {editingAgent && <AgentForm developer={developer} agent={editingAgent} agents={state.agents} real={real} models={state.models} actionError={live?.error} busy={live?.busy} onClose={() => setEditingAgent(null)} onSave={async agent => { if (await sendAction({ type: "agent", agent })) setEditingAgent(null); }} />}

@@ -360,7 +360,7 @@ def _execute(request, emit, llm=None, search=None, fetch=None, *, preview=False)
         messages[0]['content']+='\n'+CREATE_GUIDANCE
         from desk_companion.collaboration.tebb_tools import specs as tebb_specs
         messages[0]['content'] += '\n对适合持续使用的学习、自测、方案比较和行动跟进，主动用 agent_card_save 将实际成果交付到今日。可用资料不足先读取或说明缺口。修改已有卡先 agent_cards_list，再按原编号更新。不要把临时解释或明确只读查询持久化。已给原文并限定只用这些材料时，不要打开外部链接；引用用户提供的链接只标为用户资料。题目、答案与复习针对实际材料。保存成功后根据返回的标题、版本和内容简短告知用户可在哪里继续，避免在聊天重写整张卡或提前透露答案。用户让你推荐时，把推荐哪一项及理由写入保存卡片的 summary。只使用给出的依据，不推测未提供的场地、耗时或体验细节。简短回答可直接复用已保存的结论。'
-        messages[0]['content'] += '\n创建学习路线并排时间是两个交付。先读取适量可用课程原文，用准确的资料 URL 创建含练习和复习的路线；可先用少量循序渐进的节点覆盖两个主题。按已获授权的日期和偏好用 calendar_query(scope=busy) 核对本地占用时段；读取失败或结果截断时先核对，只有确认空闲时才用 calendar_create 保存近期学习时段。按真实回执说明已排到哪天；修改或重试先核对原卡和已保存日程。'
+        messages[0]['content'] += '\n创建学习路线并排时间是两个交付。时段明确时优先查忙闲并保存第一节，保留写入回执。不要先搜索技能或花多轮列提纲；可直接 web_fetch 官方入门教程正文，再基于它建立实际学习卡。先读取适量可用课程原文，用准确的资料 URL 创建含练习和复习的路线；可先用少量循序渐进的节点覆盖两个主题。按已获授权的日期和偏好用 calendar_query(scope=busy) 核对本地占用时段；读取失败或结果截断时先核对，只有确认空闲时才用 calendar_create 保存近期学习时段。按真实回执说明已排到哪天；修改或重试先核对原卡和已保存日程。'
         if target := request.get('card_revision_target'):
             messages[0]['content'] += '\n当前用户在更正已有卡。请在同一卡号修订全部受影响的时间或事实，保留其他资料和未知项；仅调整受影响的文字和差值，更正条目的依据应使用本轮用户提供的条件。用 agent_card_save 后核对回执。卡片实况：'+json.dumps(next((c for c in request.get('card_context',[]) if c['id']==target['id']),target),ensure_ascii=False)
         for spec in tebb_specs(request):extra[spec['function']['name']]=spec

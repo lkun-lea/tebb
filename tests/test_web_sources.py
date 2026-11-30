@@ -81,7 +81,7 @@ class SourcesTests(unittest.TestCase):
         catalog=sources.source_catalog(ledger)
         self.assertEqual([s['level'] for s in catalog],['body','body'])
         self.assertEqual(catalog[0]['id'],sources.source_catalog(ledger[2:])[0]['id'])
-        text,unknown=sources.render_citations(f"事实 [{catalog[0]['id']}] 和 [{catalog[1]['id']}]，未知 [S3]，`[S99]`",ledger)
+        text,unknown=sources.render_citations(f"事实 [{catalog[0]['id']}] 和 ［{catalog[1]['id']}］，未知 [S3]，`[S99]`",ledger)
         self.assertEqual(unknown,['S3']);self.assertIn('`[S99]`',text)
         self.assertIn('[1](<https://example.org/doc_(v1)>)',text)
         self.assertTrue(sources.check_citations(text,ledger)['ok'])

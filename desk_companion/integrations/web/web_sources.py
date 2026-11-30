@@ -308,7 +308,7 @@ def render_citations(text, sources, *, structured=False):
             if ident not in catalog: unknown.append(ident);return match[0]
             source=catalog[ident]
             return '['+str(list(catalog).index(ident)+1)+'](<'+source['url']+'>)'
-        return re.sub(r'\[(S[0-9A-F]{12}|S[1-9]\d*)\](?!\()',replace,part,flags=re.I)
+        return re.sub(r'[\[［](S[0-9A-F]{12}|S[1-9]\d*)[\]］](?!\()',replace,part,flags=re.I)
     parts=re.split(r'(```[\s\S]*?```|`[^`\n]*`)',text)
     return ''.join(part if i%2 else prose(part) for i,part in enumerate(parts)),list(dict.fromkeys(unknown))
 
