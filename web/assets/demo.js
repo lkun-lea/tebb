@@ -2,7 +2,7 @@ const image = document.querySelector("#demo");
 const play = document.querySelector("#play");
 const next = document.querySelector("#next");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const frames = ["找到笔记卡", "展开正文", "草稿收到笔记引用"];
+const frames = ["学习路线排进日程", "陪伴日记留住记录", "今日早晚报到点送达"];
 let frame = 0;
 let timer;
 function advance() {

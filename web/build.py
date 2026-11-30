@@ -76,7 +76,7 @@ def build():
 <p class="eyebrow"><img src="assets/pet.svg" width="34" height="34" alt="">tebb 桌面伙伴</p>
 <h1>一个更了解你的Personal agent</h1>
 <div class="actions"><a class="primary" href="{DOWNLOAD}">↓ 下载 Windows 版</a><a class="secondary" href="{REPO}">查看源码 ↗</a></div><p class="meta">v{VERSION} · Windows 10 / 11 x64 · 便携 ZIP · 113 MiB</p></div>
-<figure class="scene"><a id="zoom" href="assets/notes-1.webp" aria-label="放大当前实机画面"><img id="demo" src="assets/notes-1.webp" width="1440" height="927" fetchpriority="high" alt="Windows 笔记卡与当前会话草稿"></a><figcaption><span>Windows 开发版实机 · <span id="step">找到笔记卡</span></span><span class="controls"><button hidden id="play">播放演示</button><button hidden id="next">下一帧</button></span></figcaption></figure><script defer src="assets/demo.js"></script></div></section>"""
+<figure class="scene"><a id="zoom" href="assets/notes-1.webp" aria-label="放大当前实机画面"><img id="demo" src="assets/notes-1.webp" width="1440" height="927" fetchpriority="high" alt="Windows v0.5.0 实机 · 学习路线排进日程"></a><figcaption><span>Windows v0.5.0 实机 · <span id="step">学习路线排进日程</span></span><span class="controls"><button hidden id="play">播放演示</button><button hidden id="next">下一帧</button></span></figcaption></figure><script defer src="assets/demo.js"></script></div></section>"""
     home = hero + '<section class="section"><h2>在项目里，伙伴能做什么？</h2><div class="features">' + ''.join(
         f'<div><h3>{title}</h3><p>{desc}</p></div>' for title, desc in [
             ("把学习排进日程", "生成学习路线卡片，把每个阶段安排进日程，随时回看原来的安排。"),
@@ -101,7 +101,13 @@ def build():
             body += '<img class="poster" src="../../assets/release-0-5-0.webp" alt="tebb v0.5.0 官方版本插画">'
         if slug == "release-0-4-1":
             body += '<img class="poster" src="../../assets/release.webp" alt="tebb v0.4.1 官方版本插画">'
-        body += ''.join(f'<h2>{heading}</h2><p>{text}</p>' for heading,text in sections)
+        shots = ["notes-1.webp", "notes-2.webp", "notes-3.webp"] if slug == "release-0-5-0" else []
+        parts = []
+        for i, (heading, text) in enumerate(sections):
+            parts.append(f'<h2>{heading}</h2><p>{text}</p>')
+            if i < len(shots):
+                parts.append(f'<figure class="article-shot"><img src="../../assets/{shots[i]}" alt="Windows v0.5.0 实机 · {heading}" loading="lazy"><figcaption>Windows v0.5.0 实机 · {heading}</figcaption></figure>')
+        body += ''.join(parts)
         if slug in engineering.SOURCES:
             links = ''.join(f'<li><a href="{REPO}/blob/{engineering.REV}/{path}">{label} ↗</a></li>' for label, path in engineering.SOURCES[slug])
             body += f'<h2>对照源码</h2><ul>{links}</ul>'
