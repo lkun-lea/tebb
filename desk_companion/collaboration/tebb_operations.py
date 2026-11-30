@@ -63,11 +63,13 @@ def execute(host,run_id,tool,args):
                                           project_id=project_id)
         if tool=='calendar_query':
             scope = args.get('scope', 'combined')
-            if scope not in ('local','combined'):
+            if scope not in ('busy','local','combined'):
                 raise ValueError('未知的日历读取范围。')
-            if scope == 'local':
+            if scope in ('busy','local'):
                 if args.get('month'):
                     raise ValueError('本地快照按日读取，请指定日期。')
+                if scope == 'busy':
+                    return host.scheduling.local.busy_periods(args['day'])
                 result = host.scheduling.local.query(args['day'])
             else:
                 result=host.scheduling.load_month(args['day'],True,args.get('request_id','')) if args.get('month') else host.scheduling.load(args['day'],refresh=True,request_id=args.get('request_id',''))

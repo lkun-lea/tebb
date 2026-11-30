@@ -179,6 +179,13 @@ class LocalCalendarService:
         except (ValueError, TypeError, KeyError) as exc:
             return dict(ok=False, stage='read', **scope, error=f'本地日程查询未完成：{exc}')
 
+    def busy_periods(self, day):
+        snapshot = self.query(day)
+        if not snapshot['ok']:
+            return snapshot
+        return dict(ok=True, day=snapshot['day'], scope='local_busy', truncated=snapshot['truncated'],
+                    busy=[dict(start=row['start'], end=row['end']) for row in snapshot['events']])
+
     def result(self, operation, event=None):
         successful = operation['state'] in {'saved', 'synced', 'resolved_absent', 'retimed', 'observed', 'deleted'}
         return dict(ok=successful, operation=self.public(operation), event=event,

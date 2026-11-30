@@ -47,6 +47,14 @@ class LocalCalendarToolTests(unittest.TestCase):
         self.assertEqual(result['total'],2);self.assertFalse(result['truncated'])
         self.assertEqual(self.local.load()['events'],before)
 
+    def test_busy_periods_omit_event_identity_and_title(self):
+        start, end = self.day+'T19:00:00+08:00', self.day+'T19:30:00+08:00'
+        self.create('private appointment', start, end)
+        self.assertEqual(self.local.busy_periods(self.day),
+                         dict(ok=True, scope='local_busy', day=self.day, truncated=False,
+                              busy=[dict(start=start, end=end)]))
+        self.assertFalse(self.local.busy_periods('invalid')['ok'])
+
     def test_invalid_day_does_not_read_and_empty_day_is_not_a_failure(self):
         with patch.object(self.local,'load',side_effect=AssertionError('invalid day must fail before reading')):
             for day in ('today','2040-99-02',None):
