@@ -31,7 +31,8 @@ class PiTimeout(PiProcessError):
 
 class PiBridge:
     def __init__(self, node=None):
-        self.node = str(node or os.environ.get('TEBB_PI_NODE') or shutil.which('node') or '')
+        bundled = Path(__file__).with_name('node.exe')
+        self.node = str(node or (bundled if bundled.is_file() else None) or os.environ.get('TEBB_PI_NODE') or shutil.which('node') or '')
         self.process = None
         self.tree = None
         self.events = queue.Queue(maxsize=4096)

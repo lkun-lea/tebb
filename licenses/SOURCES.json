@@ -169,5 +169,70 @@
     "path": "supplemental/installer/nsis-tauri-utils/0.5.3/LICENSE_APACHE-2.0",
     "source": "https://raw.githubusercontent.com/tauri-apps/nsis-tauri-utils/nsis_tauri_utils-v0.5.3/LICENSE_APACHE-2.0",
     "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+  },
+  {
+    "path": "supplemental/python/supabase-auth/2.33.0/LICENSE",
+    "source": "https://raw.githubusercontent.com/supabase/supabase-py/v2.33.0/LICENSE",
+    "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
+  },
+  {
+    "path": "supplemental/python/tokenizers/0.23.3/LICENSE",
+    "source": "https://raw.githubusercontent.com/huggingface/tokenizers/v0.23.3/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "path": "supplemental/pi/@aws-sdk/credential-provider-login/3.972.92/LICENSE",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/5b4a724f2ac4006ea5a98c2fed6c629f6845b9bd/LICENSE",
+    "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d"
+  },
+  {
+    "path": "supplemental/pi/@aws-sdk/credential-provider-http/3.972.86/LICENSE",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/dee2abd898e7d1c69dd5ca5d74ecdce92e47d19d/LICENSE",
+    "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d"
+  },
+  {
+    "path": "supplemental/pi/@earendil-works/pi-ai/1.5.2/LICENSE",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/6273031b012ab3c017cdbf593a62b7e6792186a8/LICENSE",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "path": "supplemental/pi/@earendil-works/pi-agent-core/1.5.2/LICENSE",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/6273031b012ab3c017cdbf593a62b7e6792186a8/LICENSE",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "path": "supplemental/pi/standardwebhooks/1.3.0/LICENSE",
+    "source": "https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/daee8284cfe9d4e435ec16e3e68a8f30084d6aaf/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "path": "supplemental/pi/@earendil-works/pi-schema/1.5.2/LICENSE",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/6273031b012ab3c017cdbf593a62b7e6792186a8/LICENSE",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "path": "supplemental/pi/@earendil-works/pi-telemetry/1.5.2/LICENSE",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/6273031b012ab3c017cdbf593a62b7e6792186a8/LICENSE",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "path": "supplemental/pi/data-uri-to-buffer/4.0.1/LICENSE-README.md",
+    "source": "https://unpkg.com/data-uri-to-buffer@4.0.1/README.md",
+    "sha256": "a7cc4332acfa1f9b6530e01aac77fefe74f2efa32579215fddaa473013f9a25c"
+  },
+  {
+    "path": "supplemental/pi/@aws-sdk/nested-clients/3.998.3/LICENSE",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/dee2abd898e7d1c69dd5ca5d74ecdce92e47d19d/LICENSE",
+    "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d"
+  },
+  {
+    "path": "supplemental/pi/proxy-agent-negotiate/1.1.0/LICENSE-MIT-standard.txt",
+    "source": "https://raw.githubusercontent.com/spdx/license-list-data/cc4fe1ac462bd3ad3c81a07234baf7d9541ee871/text/MIT.txt",
+    "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
+  },
+  {
+    "path": "supplemental/pi/proxy-agent-negotiate/1.1.0/LICENSE-package-declaration.json",
+    "source": "https://unpkg.com/proxy-agent-negotiate@1.1.0/package.json",
+    "sha256": "7b7c2579ea138d20d4f7699ca78ef16c526f35168dbf694f1d47cc861b0954d4"
   }
 ]

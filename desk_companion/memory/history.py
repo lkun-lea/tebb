@@ -246,10 +246,11 @@ def _turn_detail(detail: dict) -> dict:
     tokens = {}
     for key in ("input_tokens", "output_tokens", "total_tokens"):
         value = detail.get(key)
-        if type(value) is not int or value < 0:
+        if key not in detail or (value is not None and (type(value) is not int or value < 0)):
             raise RuntimeError("token 数必须是非负整数。")
         tokens[key] = value
-    if tokens["total_tokens"] != tokens["input_tokens"] + tokens["output_tokens"]:
+    expected_total = None if None in (tokens["input_tokens"], tokens["output_tokens"]) else tokens["input_tokens"] + tokens["output_tokens"]
+    if tokens["total_tokens"] != expected_total:
         raise RuntimeError("token 合计必须等于输入加输出。")
     model = detail.get("model")
     if type(model) is not str or not model.strip():

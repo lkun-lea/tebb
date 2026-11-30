@@ -75,6 +75,25 @@ def main():
         shutil.copy2(dll, runtime / dll.name)
     shutil.copytree(ROOT / "desk_companion", site / "desk_companion",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.log", "*.ready", "node_modules"))
+    # The shipped chat worker must run independently of the user's PATH.
+    worker = site / 'desk_companion/pi_runtime'
+    node_zip = urllib.request.urlopen(
+        'https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip', timeout=120
+    ).read()
+    if hashlib.sha256(node_zip).hexdigest() != 'e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f':
+        raise RuntimeError('Node 运行时归档校验失败。')
+    with zipfile.ZipFile(io.BytesIO(node_zip)) as node_archive:
+        prefix = 'node-v24.22.3-win-x64/'
+        for name, destination in [('node.exe', 'node.exe'), ('LICENSE', 'NODE-LICENSE')]:
+            (worker / destination).write_bytes(node_archive.read(prefix + name))
+        import tempfile
+        with tempfile.TemporaryDirectory() as npm_home:
+            for member in node_archive.namelist():
+                if member.startswith(prefix + 'node_modules/npm/'):
+                    node_archive.extract(member, npm_home)
+            npm_cli = Path(npm_home) / prefix / 'node_modules/npm/bin/npm-cli.js'
+            run(str(worker / 'node.exe'), str(npm_cli), 'ci', '--ignore-scripts',
+                '--omit=dev', '--no-audit', '--no-fund', cwd=worker)
     if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
     from scripts.skill_snapshot import export_snapshot
     skills=export_snapshot(args.skills,site/'skills')

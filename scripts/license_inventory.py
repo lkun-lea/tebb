@@ -86,6 +86,15 @@ def generate(package):
                 if key in seen:continue
                 seen.add(key)
                 records.append(collect_package('frontend',*key,source,output,info.get('license'),row.get('homepage','')))
+    worker = package / 'runtime/Lib/site-packages/desk_companion/pi_runtime'
+    if (worker / 'node.exe').is_file():
+        records.append(dict(ecosystem='node', name='node', version='24.22.3', license='MIT and bundled notices',
+            repository='https://nodejs.org', files=[(worker / 'NODE-LICENSE').relative_to(package).as_posix()]))
+        for directory in json.loads((worker / 'package-lock.json').read_text('utf-8'))['packages']:
+            source = worker / directory
+            if directory and source.is_dir():
+                info = json.loads((source / 'package.json').read_text('utf-8'))
+                records.append(collect_package('pi', info['name'], info['version'], source, output, info.get('license')))
     cargo=json.loads(subprocess.check_output(['cargo','metadata','--locked','--format-version','1',
                                             '--filter-platform','x86_64-pc-windows-msvc'],cwd=ROOT/'client/src-tauri'))
     for row in cargo['packages']:
@@ -111,4 +120,4 @@ def generate(package):
                             repository=info.get('Home-page') or '',files=sorted(files)))
     records.sort(key=lambda p:(p['ecosystem'],p['name'],p['version']))
     (output/'dependencies.json').write_text(json.dumps(records,ensure_ascii=False,indent=2)+'\n','utf-8')
-    return {group:sum(row['ecosystem']==group for row in records) for group in ('frontend','rust','python','installer')}
+    return {group:sum(row['ecosystem']==group for row in records) for group in ('frontend','rust','python','installer','node','pi')}
